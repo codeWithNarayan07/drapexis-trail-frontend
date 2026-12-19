@@ -55,51 +55,68 @@ drapexis-trail-frontend/
 ├── .env.example
 ├── package.json
 └── README.md
+```
 
-Getting Started
-Prerequisites
-Node.js 18+ and npm
+---
 
-Local Setup
-Clone the repository
+## Getting Started
 
-Bash
-git clone [https://github.com/codeWithNarayan07/drapexis-trail-frontend.git](https://github.com/codeWithNarayan07/drapexis-trail-frontend.git)
-cd drapexis-trail-frontend
-Install dependencies
+### Prerequisites
 
-Bash
-npm install
-Configure environment variables
+- Node.js 18+ and npm
 
-Bash
-# macOS / Linux
-cp .env.example .env.local
+### Local Setup
 
-# Windows (PowerShell)
-Copy-Item .env.example .env.local
-Start the development server
+1. **Clone the repository**
 
-Bash
-npm run dev
-Open http://localhost:3000 in your browser.
+   ```bash
+   git clone https://github.com/codeWithNarayan07/drapexis-trail-frontend.git
+   cd drapexis-trail-frontend
+   ```
 
-Production build verification
+2. **Install dependencies**
 
-Bash
-npm run build
-npm start
-Demo Scope & Limitations
+   ```bash
+   npm install
+   ```
+
+3. **Configure environment variables**
+
+   ```bash
+   # macOS / Linux
+   cp .env.example .env.local
+
+   # Windows (PowerShell)
+   Copy-Item .env.example .env.local
+   ```
+
+4. **Start the development server**
+
+   ```bash
+   npm run dev
+   ```
+
+   Open `http://localhost:3000` in your browser.
+
+5. **Production build verification**
+   ```bash
+   npm run build
+   npm start
+   ```
+
+---
+
+## Demo Scope & Limitations
+
 Because this is a standalone frontend trial, the following features are mocked:
 
-Authentication: Role selection on /account/login switches portal views locally without JWT validation.
+- **Authentication:** Role selection on `/account/login` switches portal views locally without JWT validation.
+- **Payments:** Checkout simulates Razorpay sandbox confirmation without charging or calling a payment gateway.
+- **Data Persistence:** Cart items, wishlist, and placed orders are stored in browser `localStorage`.
+- **3D Assets:** The homepage uses lightweight React Three Fiber primitives; production `.glb`/`.gltf` product models are not included.
 
-Payments: Checkout simulates Razorpay sandbox confirmation without charging or calling a payment gateway.
+---
 
-Data Persistence: Cart items, wishlist, and placed orders are stored in browser localStorage.
+## License
 
-3D Assets: The homepage uses lightweight React Three Fiber primitives; production .glb/.gltf product models are not included.
-
-License
 © 2026 Drapexis · Built as a standalone frontend trial.
-```
