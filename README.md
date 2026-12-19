@@ -1,46 +1,105 @@
-# Drapexis — Frontend MVP
+# Drapexis — 3D E-Commerce & Reselling Marketplace (Trial Frontend)
 
-A responsive Next.js storefront and role-based marketplace demo for Infora Softwares. The app is mock-first and keeps backend integration behind a typed API client.
+A standalone Phase 1 frontend prototype for **Drapexis**, a multi-role 3D e-commerce, fashion, and reselling marketplace. Built with Next.js 15, TypeScript, and React Three Fiber, this trial repository demonstrates the end-to-end storefront, checkout, and role-based portal workflows using client-side mock data.
 
-## Run locally
+> **Note:** This repository is a standalone frontend trial. Authentication, payments, inventory CRUD, and order tracking are simulated locally via `localStorage` and mock datasets—no live backend is required to run or preview it.
 
-```bash
-cp .env.example .env.local
+---
+
+## Tech Stack
+
+| Layer                   | Technology                                                                     |
+| :---------------------- | :----------------------------------------------------------------------------- |
+| **Framework**           | Next.js 15 (App Router)                                                        |
+| **Language**            | TypeScript                                                                     |
+| **3D Graphics**         | Three.js, React Three Fiber (`@react-three/fiber`), Drei (`@react-three/drei`) |
+| **State & Persistence** | React Hooks + Browser `localStorage`                                           |
+| **Styling**             | Custom CSS (`globals.css`) with responsive layouts and reduced-motion support  |
+
+---
+
+## Implemented Modules
+
+- **Public Storefront & 3D Hero:** Editorial homepage featuring an interactive React Three Fiber 3D scene (with automatic static fallback on small screens and `prefers-reduced-motion`).
+- **8 Product Categories:** Dedicated pages for _Men's_, _Women's_, _Kids_, _Girls'_, _Electronics_, _Home & Kitchen_, _Beauty & Personal Care_, and _Footwear & Accessories_.
+- **Catalog & Discovery:** Live product search, maximum price filtering, sorting (popular, low-to-high, high-to-low), and persistent wishlist.
+- **Product Detail Pages (PDP):** Variant and size selection, image zoom, related products, and category-aware specifications (clothing size guides and care tables automatically hide on non-apparel items).
+- **Cart, Checkout & Orders:** Persistent shopping bag, quantity controls, coupon support (try `WELCOME10` for 10% off), delivery address selection, Razorpay sandbox demo flow, and order history with cancellation requests.
+- **Role-Based Portals:**
+  - **Customer (`/portal/customer`):** Profile management, saved addresses link, and live order history.
+  - **Seller (`/portal/seller`):** Overview metrics, live product creation form, business KYC profile, and marketplace records table.
+  - **Reseller (`/portal/reseller`):** Interactive margin calculator, shareable product catalogue picker, and tracked `?ref=` referral link generation.
+  - **Admin (`/portal/admin`):** Marketplace overview, quick product management, and interactive order status management.
+
+---
+
+## Project Structure
+
+```text
+drapexis-trail-frontend/
+├── src/
+│   ├── app/
+│   │   ├── [...slug]/page.tsx   # Dynamic routing for categories, PDPs, cart, checkout, and portals
+│   │   ├── globals.css          # Design system and responsive styles
+│   │   ├── layout.tsx           # Root layout and metadata
+│   │   └── page.tsx             # Storefront homepage entry
+│   ├── components/
+│   │   ├── hero-scene.tsx       # React Three Fiber 3D hero canvas
+│   │   └── storefront.tsx       # Header, Footer, Storefront, Cart, Checkout, and Portals
+│   ├── data/
+│   │   └── mock.ts              # 8 categories, 24 seeded products, and sample orders
+│   ├── lib/
+│   │   └── api.ts               # API client scaffold
+│   └── types/
+│       └── index.ts             # Shared TypeScript interfaces
+├── .env.example
+├── package.json
+└── README.md
+
+Getting Started
+Prerequisites
+Node.js 18+ and npm
+
+Local Setup
+Clone the repository
+
+Bash
+git clone [https://github.com/codeWithNarayan07/drapexis-trail-frontend.git](https://github.com/codeWithNarayan07/drapexis-trail-frontend.git)
+cd drapexis-trail-frontend
+Install dependencies
+
+Bash
 npm install
+Configure environment variables
+
+Bash
+# macOS / Linux
+cp .env.example .env.local
+
+# Windows (PowerShell)
+Copy-Item .env.example .env.local
+Start the development server
+
+Bash
 npm run dev
+Open http://localhost:3000 in your browser.
+
+Production build verification
+
+Bash
+npm run build
+npm start
+Demo Scope & Limitations
+Because this is a standalone frontend trial, the following features are mocked:
+
+Authentication: Role selection on /account/login switches portal views locally without JWT validation.
+
+Payments: Checkout simulates Razorpay sandbox confirmation without charging or calling a payment gateway.
+
+Data Persistence: Cart items, wishlist, and placed orders are stored in browser localStorage.
+
+3D Assets: The homepage uses lightweight React Three Fiber primitives; production .glb/.gltf product models are not included.
+
+License
+© 2026 Drapexis · Built as a standalone frontend trial.
 ```
-
-Open http://localhost:3000. For a production build use `npm run build` and `npm start`.
-
-## Demo routes
-
-- `/` — editorial 3D-inspired storefront
-- `/category/mens`, `/category/womens`, `/category/kids`, `/category/girls`, `/category/electronics`, `/category/home-kitchen`, `/category/beauty`, `/category/footwear-accessories`
-- `/product/<slug>` — product details
-- `/account/login`, `/account/register`, `/account/forgot-password`
-- `/cart`, `/checkout`, `/orders`, `/wishlist`
-- `/portal/customer`, `/portal/seller`, `/portal/reseller`, `/portal/admin`
-
-## Folder structure
-
-- `src/app` — Next.js App Router pages and global styles
-- `src/components` — storefront, product, cart and portal UI
-- `src/data/mock.ts` — typed demo catalog, categories and orders
-- `src/lib/api.ts` — single typed API client and mock/live switch
-- `src/types` — shared domain types
-
-## Backend connection
-
-Set `NEXT_PUBLIC_USE_MOCK_API=false` and `NEXT_PUBLIC_API_BASE_URL` in `.env.local`. Extend `src/lib/api.ts` endpoint paths and request/response types to match the backend contract. The client sends credentials with requests. Use secure HTTP-only cookies and enforce authorization on the backend; client-side role routing is only a UX layer.
-
-## Razorpay sandbox
-
-The checkout currently completes a clearly labelled local demo order and does not process payment. For sandbox integration, configure `NEXT_PUBLIC_RAZORPAY_KEY_ID`, create the order on the backend, load Razorpay Checkout, and verify the payment signature server-side. Never expose the Razorpay secret key in the frontend.
-
-## Demo persistence
-
-Cart, wishlist, demo orders, selected role and reseller attribution are designed for localStorage. Replace this with authenticated API state before production. Reseller references should be captured from `?ref=<code>` and sent to the backend during cart and order creation.
-
-## Quality notes
-
-The homepage has a lightweight lazy-loaded React Three Fiber scene with capped pixel ratio and CSS fallback. Reduced-motion preferences are respected. No AI features are included. External product photography and real GLB assets are placeholders; see `TODO.md`.
