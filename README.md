@@ -1,122 +1,57 @@
-# Drapexis — 3D E-Commerce & Reselling Marketplace (Trial Frontend)
+# Drapexis — 3D Luxury E-Commerce & Reselling Marketplace
 
-A standalone Phase 1 frontend prototype for **Drapexis**, a multi-role 3D e-commerce, fashion, and reselling marketplace. Built with Next.js 15, TypeScript, and React Three Fiber, this trial repository demonstrates the end-to-end storefront, checkout, and role-based portal workflows using client-side mock data.
+Phase 1 frontend for **Infora Softwares Pvt. Ltd.**—a multi-tenant 3D e-commerce, fashion, and reselling platform built with Next.js, TypeScript, Three.js, Razorpay Sandbox, and role-based Edge Middleware.
 
-> **Note:** This repository is a standalone frontend trial. Authentication, payments, inventory CRUD, and order tracking are simulated locally via `localStorage` and mock datasets—no live backend is required to run or preview it.
+## Key Features
 
----
+- **3D Interactive Storefront:** 3D hero scene, 360° Product Studio (`Product3DViewer`) with live finish switching, hover zoom, and 8 product categories.
+- **Role-Based Portals (RBAC):** Dedicated **Customer**, **Seller**, **Reseller**, and **Admin** dashboards protected by Next.js Edge Middleware (`httpOnly` HMAC-SHA256 session cookies).
+- **Checkout & Payments:** Stock-validated cart, dynamic coupons, Cash on Delivery, and live **Razorpay Sandbox** with server-side HMAC-SHA256 verification.
+- **Order Lifecycle:** 8-stage order tracking (`Pending` → `Delivered` / `Cancelled`) synchronized across Customer, Seller, Reseller, and Admin views.
+- **Admin Control Panel:** Centralized management for users, seller/reseller approvals, catalog, orders, banners, offers, and coupons.
 
 ## Tech Stack
 
-| Layer                   | Technology                                                                     |
-| :---------------------- | :----------------------------------------------------------------------------- |
-| **Framework**           | Next.js 15 (App Router)                                                        |
-| **Language**            | TypeScript                                                                     |
-| **3D Graphics**         | Three.js, React Three Fiber (`@react-three/fiber`), Drei (`@react-three/drei`) |
-| **State & Persistence** | React Hooks + Browser `localStorage`                                           |
-| **Styling**             | Custom CSS (`globals.css`) with responsive layouts and reduced-motion support  |
+- **Frontend:** Next.js 15 (App Router), React, TypeScript, Tailwind CSS
+- **3D & Motion:** Three.js, React Three Fiber, Drei, Framer Motion, GSAP
+- **Auth & Payments:** Edge Middleware (`src/middleware.ts`), Razorpay Checkout + Node Crypto HMAC
+- **Backend Ready:** Toggle `NEXT_PUBLIC_USE_MOCK_API=false` to connect to the Node.js / PostgreSQL / Prisma API
 
----
+## Quick Start
 
-## Implemented Modules
-
-- **Public Storefront & 3D Hero:** Editorial homepage featuring an interactive React Three Fiber 3D scene (with automatic static fallback on small screens and `prefers-reduced-motion`).
-- **8 Product Categories:** Dedicated pages for _Men's_, _Women's_, _Kids_, _Girls'_, _Electronics_, _Home & Kitchen_, _Beauty & Personal Care_, and _Footwear & Accessories_.
-- **Catalog & Discovery:** Live product search, maximum price filtering, sorting (popular, low-to-high, high-to-low), and persistent wishlist.
-- **Product Detail Pages (PDP):** Variant and size selection, image zoom, related products, and category-aware specifications (clothing size guides and care tables automatically hide on non-apparel items).
-- **Cart, Checkout & Orders:** Persistent shopping bag, quantity controls, coupon support (try `WELCOME10` for 10% off), delivery address selection, Razorpay sandbox demo flow, and order history with cancellation requests.
-- **Role-Based Portals:**
-  - **Customer (`/portal/customer`):** Profile management, saved addresses link, and live order history.
-  - **Seller (`/portal/seller`):** Overview metrics, live product creation form, business KYC profile, and marketplace records table.
-  - **Reseller (`/portal/reseller`):** Interactive margin calculator, shareable product catalogue picker, and tracked `?ref=` referral link generation.
-  - **Admin (`/portal/admin`):** Marketplace overview, quick product management, and interactive order status management.
-
----
-
-## Project Structure
-
-```text
-drapexis-trail-frontend/
-├── src/
-│   ├── app/
-│   │   ├── [...slug]/page.tsx   # Dynamic routing for categories, PDPs, cart, checkout, and portals
-│   │   ├── globals.css          # Design system and responsive styles
-│   │   ├── layout.tsx           # Root layout and metadata
-│   │   └── page.tsx             # Storefront homepage entry
-│   ├── components/
-│   │   ├── hero-scene.tsx       # React Three Fiber 3D hero canvas
-│   │   └── storefront.tsx       # Header, Footer, Storefront, Cart, Checkout, and Portals
-│   ├── data/
-│   │   └── mock.ts              # 8 categories, 24 seeded products, and sample orders
-│   ├── lib/
-│   │   └── api.ts               # API client scaffold
-│   └── types/
-│       └── index.ts             # Shared TypeScript interfaces
-├── .env.example
-├── package.json
-└── README.md
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+ and npm
-
-### Local Setup
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/codeWithNarayan07/drapexis-trail-frontend.git
-   cd drapexis-trail-frontend
-   ```
-
-2. **Install dependencies**
+1. **Install dependencies:**
 
    ```bash
    npm install
    ```
 
-3. **Configure environment variables**
+2. **Create `.env.local`:**
 
-   ```bash
-   # macOS / Linux
-   cp .env.example .env.local
-
-   # Windows (PowerShell)
-   Copy-Item .env.example .env.local
+   ```env
+   NEXT_PUBLIC_USE_MOCK_API=true
+   NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api
+   NEXT_PUBLIC_RAZORPAY_KEY_ID=your_razorpay_test_key_id
+   RAZORPAY_KEY_ID=your_razorpay_test_key_id
+   RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
+   AUTH_SESSION_SECRET=your_random_secret
    ```
 
-4. **Start the development server**
+3. **Run locally:**
 
    ```bash
    npm run dev
    ```
 
-   Open `http://localhost:3000` in your browser.
-
-5. **Production build verification**
+4. **Production build:**
    ```bash
-   npm run build
-   npm start
+   npm run build && npm start
    ```
 
----
+## Demo Access
 
-## Demo Scope & Limitations
-
-Because this is a standalone frontend trial, the following features are mocked:
-
-- **Authentication:** Role selection on `/account/login` switches portal views locally without JWT validation.
-- **Payments:** Checkout simulates Razorpay sandbox confirmation without charging or calling a payment gateway.
-- **Data Persistence:** Cart items, wishlist, and placed orders are stored in browser `localStorage`.
-- **3D Assets:** The homepage uses lightweight React Three Fiber primitives; production `.glb`/`.gltf` product models are not included.
+- **Admin (`/admin`):** `admin@drapexis.com` / `Admin@123`
+- **Portals (`/account/login`):** Select `Customer`, `Seller`, `Reseller`, or `Admin`.
 
 ---
 
-## License
-
-© 2026 Drapexis · Built as a standalone frontend trial.
+© 2026

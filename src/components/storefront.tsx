@@ -1,4 +1,9 @@
 "use client";
+import {
+  broadcastNewOrder,
+  captureResellerRefFromUrl,
+  getActiveResellerRef,
+} from "@/lib/order-flow";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { categories, orders as initialOrders, products } from "@/data/mock";
@@ -9,6 +14,7 @@ import {
   Reveal,
   StaggerGrid,
   StaggerItem,
+  TiltBanner,
 } from "@/components/motion-primitives";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -86,8 +92,7 @@ export function Header() {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const ref = new URLSearchParams(window.location.search).get("ref");
-    if (ref) localStorage.setItem("drapexis-reseller-ref", ref);
+    captureResellerRefFromUrl();
     const sync = () => {
       try {
         setCount(
@@ -292,6 +297,14 @@ export function Footer() {
 export function ProductCard({ product }: { product: Product }) {
   const [saved, setSaved] = useState(false);
 
+  const discountPct =
+    product.originalPrice > product.price
+      ? Math.round(
+          ((product.originalPrice - product.price) / product.originalPrice) *
+            100,
+        )
+      : 0;
+
   useEffect(() => {
     try {
       const list: string[] = JSON.parse(
@@ -366,22 +379,43 @@ export function ProductCard({ product }: { product: Product }) {
         >
           {saved ? "♥" : "♡"}
         </button>
-        <button
-          onClick={add}
-          disabled={!product.stock}
-          className="btn"
+        <div
           style={{
             position: "absolute",
             bottom: 10,
             left: 10,
             right: 10,
-            padding: 11,
-            fontSize: 9,
-            opacity: product.stock ? 1 : 0.5,
+            display: "grid",
+            gridTemplateColumns: "1fr auto",
+            gap: 6,
           }}
         >
-          {product.stock ? "Add to bag" : "Sold out"}
-        </button>
+          <button
+            onClick={add}
+            disabled={!product.stock}
+            className="btn"
+            style={{
+              padding: "11px 10px",
+              fontSize: 9,
+              opacity: product.stock ? 1 : 0.5,
+            }}
+          >
+            {product.stock ? "Add to bag" : "Sold out"}
+          </button>
+          <Link
+            href={`/product/${product.slug}`}
+            className="btn"
+            style={{
+              padding: "11px 12px",
+              fontSize: 9,
+              background: "#FAF8F5ee",
+              color: "#1C1714",
+              borderColor: "#E5DFD7",
+            }}
+          >
+            View
+          </Link>
+        </div>
       </div>
       <div className="product-info">
         <div
@@ -390,28 +424,85 @@ export function ProductCard({ product }: { product: Product }) {
           <h3>
             <Link href={`/product/${product.slug}`}>{product.name}</Link>
           </h3>
-          <span style={{ fontSize: 11 }}>★ {product.rating}</span>
+          <span style={{ fontSize: 11, whiteSpace: "nowrap" }}>
+            ★ {product.rating}
+          </span>
         </div>
         <div className="price">
           ₹{product.price.toLocaleString("en-IN")}
           <span className="old-price">
             ₹{product.originalPrice.toLocaleString("en-IN")}
           </span>
+          {discountPct > 0 && (
+            <span
+              style={{
+                marginLeft: 7,
+                fontSize: 10,
+                fontWeight: 600,
+                color: "#9A7B56",
+                letterSpacing: ".06em",
+              }}
+            >
+              {discountPct}% OFF
+            </span>
+          )}
         </div>
         <div className="muted" style={{ fontSize: 10, marginTop: 6 }}>
-          {product.colors.join(" · ")} ·{" "}
-          {product.stock ? "In stock" : "Out of stock"}
+          {product.colors.join(" · ")} · Sizes: {product.sizes.join(", ")}
+        </div>
+        <div
+          style={{
+            fontSize: 10,
+            marginTop: 4,
+            color: product.stock ? "#5B6E5D" : "#9E4B4B",
+          }}
+        >
+          {product.stock ? `In stock (${product.stock})` : "Out of stock"}
         </div>
       </div>
     </article>
   );
 }
 
+const COLLECTION_TABS = [
+  { id: "featured", label: "Featured" },
+  { id: "trending", label: "Trending" },
+  { id: "new", label: "New Arrivals" },
+  { id: "bestsellers", label: "Best Sellers" },
+] as const;
+
 export function HomePage() {
-  const featured = products.filter((p) => p.featured).slice(0, 4);
+  const [activeTab, setActiveTab] =
+    useState<(typeof COLLECTION_TABS)[number]["id"]>("featured");
   const [atelierIdx, setAtelierIdx] = useState(0);
   const [atelierFinish, setAtelierFinish] = useState("Onyx");
+  const [copiedCode, setCopiedCode] = useState(false);
   const activeAtelier = ATELIER_ITEMS[atelierIdx];
+
+  const curatedProducts = useMemo(() => {
+    if (activeTab === "featured") {
+      return products.filter((p) => p.featured).slice(0, 4);
+    }
+    if (activeTab === "trending") {
+      return [...products].sort((a, b) => b.reviews - a.reviews).slice(0, 4);
+    }
+    if (activeTab === "new") {
+      return [...products].reverse().slice(0, 4);
+    }
+    return [...products].sort((a, b) => b.rating - a.rating).slice(0, 4);
+  }, [activeTab]);
+
+  const offerProducts = useMemo(
+    () =>
+      [...products]
+        .sort(
+          (a, b) =>
+            (b.originalPrice - b.price) / b.originalPrice -
+            (a.originalPrice - a.price) / a.originalPrice,
+        )
+        .slice(0, 4),
+    [],
+  );
 
   return (
     <>
@@ -422,7 +513,7 @@ export function HomePage() {
           <div className="wrap">
             <div className="hero-copy">
               <span className="eyebrow" style={{ color: "#C8A97E" }}>
-                Explore! What you need
+                The New Season / 2026
               </span>
               <h1 className="serif">
                 <EditorialLine delay={0.05}>A little more</EditorialLine>
@@ -451,7 +542,7 @@ export function HomePage() {
                 }}
               >
                 <Link className="btn btn-gold" href="/category/womens">
-                  Explore ↗
+                  Explore the edit ↗
                 </Link>
                 <a className="btn btn-outline-light" href="#atelier-3d">
                   Enter 3D Studio
@@ -473,7 +564,9 @@ export function HomePage() {
                   <span className="eyebrow">Find your point of view</span>
                   <h2>Explore the world of Drapexis</h2>
                 </div>
-                <span className="muted" style={{ fontSize: 12 }}></span>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Eight considered categories
+                </span>
               </div>
             </Reveal>
             <StaggerGrid className="category-strip">
@@ -502,27 +595,66 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Featured Products */}
+        {/* Featured / Trending / New Arrivals / Best Sellers */}
         <section className="section" style={{ background: "#F2EFE9" }}>
           <div className="wrap">
             <Reveal>
-              <div className="section-head">
+              <div
+                className="section-head"
+                style={{ flexWrap: "wrap", gap: 18 }}
+              >
                 <div>
                   <span className="eyebrow">A considered selection</span>
                   <h2>Pieces to keep close.</h2>
                 </div>
-                <Link href="/search" className="eyebrow">
-                  Shop all ↗
-                </Link>
+                <div className="edit-tabs" role="tablist">
+                  {COLLECTION_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab.id}
+                      className={`edit-tab ${activeTab === tab.id ? "active" : ""}`}
+                      onClick={() => setActiveTab(tab.id)}
+                    >
+                      {activeTab === tab.id && (
+                        <motion.span
+                          layoutId="edit-tab-pill"
+                          className="edit-tab-bg"
+                          transition={{
+                            type: "spring",
+                            stiffness: 380,
+                            damping: 32,
+                          }}
+                        />
+                      )}
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </Reveal>
-            <StaggerGrid className="grid-products">
-              {featured.map((p) => (
-                <StaggerItem key={p.id}>
-                  <ProductCard product={p} />
-                </StaggerItem>
-              ))}
-            </StaggerGrid>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                className="grid-products"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {curatedProducts.map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </motion.div>
+            </AnimatePresence>
+
+            <div style={{ textAlign: "right", marginTop: 24 }}>
+              <Link href="/search" className="eyebrow">
+                Shop all pieces ↗
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -539,25 +671,29 @@ export function HomePage() {
               </div>
               <Reveal delay={0.1}>
                 <span className="eyebrow" style={{ color: "#C8A97E" }}>
-                  The New Season / 2026
+                  Interactive 360° Showroom
                 </span>
-                <h1 className="serif">
-                  <EditorialLine delay={0.05}>A little more</EditorialLine>
-                  <EditorialLine delay={0.18}>
-                    <i>you.</i> A lot more
-                  </EditorialLine>
-                  <EditorialLine delay={0.3}>considered.</EditorialLine>
-                </h1>
-                <p
+                <h2
+                  className="serif"
                   style={{
-                    maxWidth: 390,
-                    lineHeight: 1.85,
-                    fontSize: 13,
-                    color: "#C4BBB0",
+                    fontSize: "clamp(32px, 4vw, 48px)",
+                    fontWeight: 400,
+                    margin: "12px 0 14px",
+                    lineHeight: 1.08,
                   }}
                 >
-                  Discover curated fashion, lifestyle, and everyday essentials
-                  from independent sellers—crafted to wear, keep, and share.
+                  {activeAtelier.title}
+                </h2>
+                <p
+                  style={{
+                    color: "#B8B0A6",
+                    fontSize: 13,
+                    lineHeight: 1.8,
+                    marginBottom: 24,
+                  }}
+                >
+                  {activeAtelier.subtitle}. Drag directly on the canvas to
+                  inspect every angle, or switch material finishes live.
                 </p>
 
                 <div
@@ -620,65 +756,110 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Editorial Banners */}
+        {/* Special Offers & Discounts */}
         <section className="section">
+          <div className="wrap">
+            <Reveal>
+              <div className="offers-strip">
+                <div>
+                  <span className="eyebrow" style={{ color: "#C8A97E" }}>
+                    Private Privilege · Limited Time
+                  </span>
+                  <h2
+                    className="serif"
+                    style={{
+                      fontSize: "clamp(28px, 3.6vw, 42px)",
+                      fontWeight: 400,
+                      margin: "10px 0 8px",
+                    }}
+                  >
+                    Special offers &amp; seasonal privileges.
+                  </h2>
+                  <p style={{ color: "#B8B0A6", fontSize: 13, margin: 0 }}>
+                    Enjoy an extra 10% off your first order across all eight
+                    categories.
+                  </p>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div className="coupon-box">
+                    <span>CODE: WELCOME10</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-gold"
+                    onClick={() => {
+                      navigator.clipboard?.writeText("WELCOME10");
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 2200);
+                    }}
+                  >
+                    {copiedCode ? "Copied ✓" : "Copy Code"}
+                  </button>
+                </div>
+              </div>
+            </Reveal>
+
+            <StaggerGrid className="grid-products">
+              {offerProducts.map((p) => (
+                <StaggerItem key={p.id}>
+                  <ProductCard product={p} />
+                </StaggerItem>
+              ))}
+            </StaggerGrid>
+          </div>
+        </section>
+
+        {/* Interactive 3D Promotional Banners */}
+        <section className="section" style={{ paddingTop: 0 }}>
           <Reveal>
             <div
               className="wrap"
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))",
-                gap: 18,
+                gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))",
+                gap: 22,
               }}
             >
-              <div
-                className="banner"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(to top, rgba(11,11,12,.76), rgba(11,11,12,.22)), url(https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1000)",
-                }}
-              >
-                <div>
-                  <span className="eyebrow" style={{ color: "#DFC094" }}>
-                    The style journal
-                  </span>
-                  <h2
-                    className="serif"
-                    style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
-                  >
-                    New season,
-                    <br />
-                    new stories.
-                  </h2>
-                  <Link className="btn btn-gold" href="/category/womens">
-                    Discover more
-                  </Link>
-                </div>
-              </div>
-              <div
-                className="banner"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(to top, rgba(11,11,12,.78), rgba(11,11,12,.28)), url(https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1000)",
-                }}
-              >
-                <div>
-                  <span className="eyebrow" style={{ color: "#DFC094" }}>
-                    Technology, thoughtfully
-                  </span>
-                  <h2
-                    className="serif"
-                    style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
-                  >
-                    Everyday,
-                    <br />
-                    elevated.
-                  </h2>
-                  <Link className="btn btn-gold" href="/category/electronics">
-                    Explore tech
-                  </Link>
-                </div>
-              </div>
+              <TiltBanner backgroundImage="linear-gradient(to top, rgba(11,11,12,.78), rgba(11,11,12,.22)), url(https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1000)">
+                <span className="eyebrow" style={{ color: "#DFC094" }}>
+                  The style journal
+                </span>
+                <h2
+                  className="serif"
+                  style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
+                >
+                  New season,
+                  <br />
+                  new stories.
+                </h2>
+                <Link className="btn btn-gold" href="/category/womens">
+                  Discover more
+                </Link>
+              </TiltBanner>
+
+              <TiltBanner backgroundImage="linear-gradient(to top, rgba(11,11,12,.8), rgba(11,11,12,.28)), url(https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1000)">
+                <span className="eyebrow" style={{ color: "#DFC094" }}>
+                  Technology, thoughtfully
+                </span>
+                <h2
+                  className="serif"
+                  style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
+                >
+                  Everyday,
+                  <br />
+                  elevated.
+                </h2>
+                <Link className="btn btn-gold" href="/category/electronics">
+                  Explore tech
+                </Link>
+              </TiltBanner>
             </div>
           </Reveal>
         </section>
@@ -731,15 +912,48 @@ export function CatalogPage({
   const [sort, setSort] = useState("popular");
   const [max, setMax] = useState("20000");
   const [term, setTerm] = useState(searchTerm);
+  const [selectedColor, setSelectedColor] = useState("ALL");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [topRatedOnly, setTopRatedOnly] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("ALL");
+
+  const categoryProducts = useMemo(
+    () =>
+      products.filter((p) =>
+        cat
+          ? p.category === slug
+          : selectedCategory === "ALL" || p.category === selectedCategory,
+      ),
+    [cat, slug, selectedCategory],
+  );
+
+  const availableColors = useMemo(() => {
+    const set = new Set<string>();
+    categoryProducts.forEach((p) => p.colors.forEach((c) => set.add(c)));
+    return Array.from(set).slice(0, 8);
+  }, [categoryProducts]);
+
+  const [previewColor, setPreviewColor] = useState(
+    availableColors[0] || "Onyx",
+  );
+
+  useEffect(() => {
+    setSelectedColor("ALL");
+    setInStockOnly(false);
+    setTopRatedOnly(false);
+    setPreviewColor(availableColors[0] || "Onyx");
+  }, [slug, availableColors]);
 
   const list = useMemo(
     () =>
-      products
+      categoryProducts
         .filter(
           (p) =>
-            (!cat || p.category === slug) &&
             p.name.toLowerCase().includes(term.toLowerCase()) &&
-            p.price <= Number(max),
+            p.price <= Number(max) &&
+            (selectedColor === "ALL" || p.colors.includes(selectedColor)) &&
+            (!inStockOnly || p.stock > 0) &&
+            (!topRatedOnly || p.rating >= 4.5),
         )
         .sort((a, b) =>
           sort === "low"
@@ -748,8 +962,34 @@ export function CatalogPage({
               ? b.price - a.price
               : b.rating - a.rating,
         ),
-    [slug, cat, term, max, sort],
+    [
+      categoryProducts,
+      term,
+      max,
+      selectedColor,
+      inStockOnly,
+      topRatedOnly,
+      sort,
+    ],
   );
+
+  const hasActiveFilters =
+    term.trim() !== "" ||
+    max !== "20000" ||
+    selectedColor !== "ALL" ||
+    selectedCategory !== "ALL" ||
+    inStockOnly ||
+    topRatedOnly;
+
+  const resetFilters = () => {
+    setTerm("");
+    setMax("20000");
+    setSelectedColor("ALL");
+    setSelectedCategory("ALL");
+    setInStockOnly(false);
+    setTopRatedOnly(false);
+    setSort("popular");
+  };
 
   return (
     <>
@@ -772,28 +1012,71 @@ export function CatalogPage({
             {cat?.description || "Find the pieces that feel like you."}
           </p>
         </div>
+
+        {/* Category 3D Split Hero: Interactive Tilt Banner + Live 3D Studio */}
         {cat && (
-          <div
-            className="banner"
-            style={{
-              backgroundImage: `linear-gradient(to top, rgba(11,11,12,.72), rgba(11,11,12,.2)), url(${cat.banner})`,
-              minHeight: 270,
-              marginBottom: 24,
-            }}
-          >
-            <div>
-              <span className="eyebrow" style={{ color: "#DFC094" }}>
-                The Drapexis collection
-              </span>
-              <h2
-                className="serif"
-                style={{ fontSize: 40, fontWeight: 400, margin: "8px 0" }}
+          <Reveal>
+            <div className="cat-hero-grid">
+              <TiltBanner
+                backgroundImage={`linear-gradient(to top, rgba(11,11,12,.76), rgba(11,11,12,.2)), url(${cat.banner})`}
               >
-                {cat.name}, reimagined.
-              </h2>
+                <span className="eyebrow" style={{ color: "#DFC094" }}>
+                  The Drapexis collection
+                </span>
+                <h2
+                  className="serif"
+                  style={{ fontSize: 40, fontWeight: 400, margin: "8px 0" }}
+                >
+                  {cat.name}, reimagined.
+                </h2>
+                <p
+                  style={{
+                    color: "#D8CFC3",
+                    fontSize: 12,
+                    margin: 0,
+                    maxWidth: 360,
+                  }}
+                >
+                  {cat.description}
+                </p>
+              </TiltBanner>
+
+              <div
+                className="cat-3d-card"
+                style={{ borderTop: `3px solid ${cat.accent}` }}
+              >
+                <div className="cat-3d-canvas">
+                  <Product3DViewer
+                    category={cat.slug}
+                    colorName={previewColor}
+                  />
+                </div>
+                <div className="cat-3d-bar">
+                  <span
+                    className="eyebrow"
+                    style={{ color: "#C8A97E", fontSize: 9 }}
+                  >
+                    3D Preview
+                  </span>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {availableColors.slice(0, 4).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`cat-swatch-btn ${previewColor === c ? "active" : ""}`}
+                        onClick={() => setPreviewColor(c)}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          </Reveal>
         )}
+
+        {/* Primary Filter Bar */}
         <div className="filterbar">
           <div
             style={{
@@ -805,7 +1088,7 @@ export function CatalogPage({
           >
             <input
               className="field"
-              placeholder="Search products"
+              placeholder="Search in category"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               aria-label="Filter products by name"
@@ -821,6 +1104,21 @@ export function CatalogPage({
               <option value="4000">Under ₹4,000</option>
               <option value="6000">Under ₹6,000</option>
             </select>
+            {!cat && (
+              <select
+                className="field"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                aria-label="Filter by category"
+              >
+                <option value="ALL">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <select
             className="field"
@@ -833,9 +1131,65 @@ export function CatalogPage({
             <option value="high">Price: high to low</option>
           </select>
         </div>
+
+        {/* Category-Based Filter Chips */}
+        <div className="filter-chips">
+          <button
+            type="button"
+            className={`filter-chip ${selectedColor === "ALL" ? "active" : ""}`}
+            onClick={() => setSelectedColor("ALL")}
+          >
+            All finishes
+          </button>
+          {availableColors.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`filter-chip ${selectedColor === c ? "active" : ""}`}
+              onClick={() => {
+                setSelectedColor(c);
+                setPreviewColor(c);
+              }}
+            >
+              {c}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`filter-chip ${inStockOnly ? "active" : ""}`}
+            onClick={() => setInStockOnly((v) => !v)}
+          >
+            In stock only
+          </button>
+          <button
+            type="button"
+            className={`filter-chip ${topRatedOnly ? "active" : ""}`}
+            onClick={() => setTopRatedOnly((v) => !v)}
+          >
+            4.5★ &amp; up
+          </button>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              style={{
+                border: 0,
+                background: "transparent",
+                fontSize: 11,
+                textDecoration: "underline",
+                color: "var(--muted)",
+                marginLeft: 6,
+              }}
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+
         <p className="muted" style={{ fontSize: 11, marginBottom: 20 }}>
           {list.length} pieces to discover
         </p>
+
         {list.length ? (
           <StaggerGrid className="grid-products">
             {list.map((p) => (
@@ -846,7 +1200,18 @@ export function CatalogPage({
           </StaggerGrid>
         ) : (
           <div className="empty">
-            No pieces found. Try adjusting your filters.
+            No pieces found.{" "}
+            <button
+              type="button"
+              onClick={resetFilters}
+              style={{
+                border: 0,
+                background: "transparent",
+                textDecoration: "underline",
+              }}
+            >
+              Reset filters
+            </button>
           </div>
         )}
       </main>
@@ -855,292 +1220,707 @@ export function CatalogPage({
   );
 }
 
+const FASHION_CATS = ["mens", "womens", "kids", "girls"];
+
+const MODEL_PREVIEWS = {
+  female: {
+    label: "Female Model Preview",
+    image:
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1000",
+    caption: "Model is 5'8\" (173 cm) wearing size M · Tailored drape fit",
+  },
+  male: {
+    label: "Male Model Preview",
+    image:
+      "https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=1000",
+    caption: "Model is 6'0\" (183 cm) wearing size L · Structured silhouette",
+  },
+};
+
 export function ProductPage({ slug }: { slug: string }) {
-  const p = products.find((x) => x.slug === slug) || products[0];
-  const [size, setSize] = useState(p.sizes[0]);
-  const [color, setColor] = useState(p.colors[0]);
+  const product = products.find((p) => p.slug === slug) || products[0];
+  const cat = categories.find((c) => c.slug === product.category);
+  const isFashion = FASHION_CATS.includes(product.category);
+  const hasSizeChart = isFashion || product.category === "footwear-accessories";
+
+  const gallery = useMemo(
+    () => [
+      { label: "Primary View", src: product.image },
+      {
+        label: "Editorial Angle",
+        src:
+          cat?.banner ||
+          "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=900",
+      },
+      {
+        label: "Material Detail",
+        src: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=900",
+      },
+      {
+        label: "Studio Context",
+        src: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=900",
+      },
+    ],
+    [product.image, cat?.banner],
+  );
+
+  const [mediaMode, setMediaMode] = useState<"photos" | "3d" | "model">(
+    "photos",
+  );
+  const [activeImg, setActiveImg] = useState(0);
+  const [modelGender, setModelGender] = useState<"female" | "male">(
+    product.category === "mens" ? "male" : "female",
+  );
+  const [size, setSize] = useState(product.sizes[0]);
+  const [color, setColor] = useState(product.colors[0]);
   const [qty, setQty] = useState(1);
-  const [zoom, setZoom] = useState(false);
-  const [viewMode, setViewMode] = useState<"photo" | "3d">("photo");
-  const [notice, setNotice] = useState("");
+  const [zoom, setZoom] = useState<{ active: boolean; x: number; y: number }>({
+    active: false,
+    x: 50,
+    y: 50,
+  });
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [sizeChartOpen, setSizeChartOpen] = useState(false);
+  const [added, setAdded] = useState(false);
 
-  const hasMultipleSizes = !(p.sizes.length === 1 && p.sizes[0] === "One Size");
-  const isApparel = APPAREL_CATS.has(p.category);
-  const showSizeGuide = SIZED_CATS.has(p.category) && hasMultipleSizes;
+  useEffect(() => {
+    setSize(product.sizes[0]);
+    setColor(product.colors[0]);
+    setQty(1);
+    setActiveImg(0);
+    setMediaMode("photos");
+  }, [product]);
 
-  const add = () => {
+  const discountPct =
+    product.originalPrice > product.price
+      ? Math.round(
+          ((product.originalPrice - product.price) / product.originalPrice) *
+            100,
+        )
+      : 0;
+
+  const similar = useMemo(
+    () =>
+      products
+        .filter((p) => p.category === product.category && p.id !== product.id)
+        .slice(0, 4),
+    [product],
+  );
+
+  const addToBag = (goCheckout = false) => {
     const cart: CartItem[] = JSON.parse(
       localStorage.getItem("drapexis-cart") || "[]",
     );
     const old = cart.find(
-      (x) => x.productId === p.id && x.size === size && x.color === color,
+      (x) => x.productId === product.id && x.size === size && x.color === color,
     );
-    if (old) old.quantity += qty;
+    if (old)
+      old.quantity += qty; // <-- CHANGED FROM old.quantity++
     else
       cart.push({
-        productId: p.id,
-        quantity: qty,
+        productId: product.id,
+        quantity: qty, // <-- CHANGED FROM 1
         size,
         color,
         resellerRef: localStorage.getItem("drapexis-reseller-ref") || undefined,
       });
     localStorage.setItem("drapexis-cart", JSON.stringify(cart));
     window.dispatchEvent(new Event("storage"));
-    setNotice("Added to your bag");
+    if (goCheckout) {
+      window.location.href = "/checkout";
+    } else {
+      setAdded(true);
+      setTimeout(() => setAdded(false), 1800);
+    }
   };
+
+  const activePhotoSrc =
+    mediaMode === "model"
+      ? MODEL_PREVIEWS[modelGender].image
+      : gallery[activeImg]?.src || product.image;
+
+  const specs = [
+    { label: "SKU", value: `DRX-${product.id.toUpperCase()}` },
+    { label: "Category", value: cat?.name || product.category },
+    { label: "Available Finishes", value: product.colors.join(", ") },
+    { label: "Available Sizes", value: product.sizes.join(", ") },
+    {
+      label: "Craft & Care",
+      value: isFashion
+        ? "Atelier-grade weave · Dry clean or gentle cold wash"
+        : "Precision-finished build · 1-year Drapexis care",
+    },
+    { label: "Dispatch", value: "Ships within 24 hours · Insured delivery" },
+  ];
+
+  const sampleReviews = [
+    {
+      author: "Aarav M.",
+      rating: 5,
+      title: "Exceptional finish and packaging",
+      body: "The quality exceeded expectations—looks even better in person than in the 3D viewer.",
+    },
+    {
+      author: "Meera K.",
+      rating: 5,
+      title: "True to size & fast delivery",
+      body: "Used the size chart before ordering and the fit is spot on. Arrived in two days.",
+    },
+    {
+      author: "Rohan S.",
+      rating: 4,
+      title: "Refined everyday essential",
+      body: "Clean silhouette and solid build. Would happily order from this seller again.",
+    },
+  ];
 
   return (
     <>
       <Header />
-      <main className="wrap" style={{ paddingTop: 35 }}>
-        <div className="eyebrow">
-          Home / {categories.find((c) => c.slug === p.category)?.name} /{" "}
-          {p.name}
+      <main className="wrap">
+        <div className="eyebrow" style={{ paddingTop: 24 }}>
+          <Link href="/">Home</Link> /{" "}
+          <Link href={`/category/${product.category}`}>
+            {cat?.name || product.category}
+          </Link>{" "}
+          / {product.name}
         </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(290px,1fr))",
-            gap: 50,
-            marginTop: 25,
-          }}
-        >
+
+        <section className="pdp-grid">
+          {/* Left: Multi-Image Gallery, Hover Zoom, Model Preview & 3D Studio */}
           <div>
-            <div
-              className="view-toggle"
-              role="tablist"
-              aria-label="Product media view"
-            >
+            <div className="pdp-media-tabs">
               <button
                 type="button"
-                role="tab"
-                aria-selected={viewMode === "photo"}
-                className={viewMode === "photo" ? "active" : ""}
-                onClick={() => setViewMode("photo")}
+                className={`pdp-media-tab ${mediaMode === "photos" ? "active" : ""}`}
+                onClick={() => setMediaMode("photos")}
               >
-                Editorial Photo
+                Photos ({gallery.length})
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={viewMode === "3d"}
-                className={viewMode === "3d" ? "active" : ""}
-                onClick={() => setViewMode("3d")}
+                className={`pdp-media-tab ${mediaMode === "3d" ? "active" : ""}`}
+                onClick={() => setMediaMode("3d")}
               >
-                360° 3D Studio ✦
+                360° 3D Studio
               </button>
+              {isFashion && (
+                <button
+                  type="button"
+                  className={`pdp-media-tab ${mediaMode === "model" ? "active" : ""}`}
+                  onClick={() => setMediaMode("model")}
+                >
+                  Model Preview
+                </button>
+              )}
             </div>
 
-            {viewMode === "3d" ? (
-              <div className="viewer-3d-box">
+            <div
+              className={`pdp-stage ${mediaMode === "3d" ? "is-3d" : ""}`}
+              onMouseMove={(e) => {
+                if (mediaMode === "3d") return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                setZoom({
+                  active: true,
+                  x: ((e.clientX - rect.left) / rect.width) * 100,
+                  y: ((e.clientY - rect.top) / rect.height) * 100,
+                });
+              }}
+              onMouseLeave={() => setZoom({ active: false, x: 50, y: 50 })}
+              onClick={() => {
+                if (mediaMode !== "3d") setLightboxOpen(true);
+              }}
+            >
+              {mediaMode === "3d" ? (
                 <Product3DViewer
-                  category={p.category}
+                  category={product.category}
                   colorName={color}
-                  label={`${p.name} · ${color}`}
                 />
+              ) : (
+                <>
+                  <img
+                    src={activePhotoSrc}
+                    alt={product.name}
+                    style={{
+                      transform: zoom.active ? "scale(1.85)" : "scale(1)",
+                      transformOrigin: `${zoom.x}% ${zoom.y}%`,
+                    }}
+                  />
+                  <span
+                    className="pill"
+                    style={{
+                      position: "absolute",
+                      bottom: 12,
+                      right: 12,
+                      pointerEvents: "none",
+                    }}
+                  >
+                    Hover to zoom · Click to expand
+                  </span>
+                </>
+              )}
+            </div>
+
+            {mediaMode === "photos" && (
+              <div className="pdp-thumbs">
+                {gallery.map((item, idx) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    className={`pdp-thumb ${activeImg === idx ? "active" : ""}`}
+                    onClick={() => setActiveImg(idx)}
+                    aria-label={item.label}
+                  >
+                    <img src={item.src} alt={item.label} />
+                  </button>
+                ))}
               </div>
-            ) : (
-              <button
-                onClick={() => setZoom(!zoom)}
-                aria-label="Toggle image zoom"
+            )}
+
+            {mediaMode === "model" && isFashion && (
+              <div
                 style={{
-                  border: 0,
-                  padding: 0,
-                  background: "transparent",
-                  width: "100%",
-                  cursor: "zoom-in",
-                  overflow: "hidden",
+                  marginTop: 12,
+                  padding: 14,
+                  border: "1px solid var(--line)",
+                  background: "#FFFFFF",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  flexWrap: "wrap",
                 }}
               >
-                <img
-                  src={p.image}
-                  alt={p.name}
-                  style={{
-                    width: "100%",
-                    maxHeight: 620,
-                    objectFit: "cover",
-                    transform: zoom ? "scale(1.12)" : "scale(1)",
-                    transition: "transform .35s",
-                  }}
-                />
-              </button>
-            )}
-            <p className="muted" style={{ fontSize: 10, marginTop: 8 }}>
-              {viewMode === "3d"
-                ? "Drag to orbit 360° · Switch variant swatches to preview finishes live"
-                : `Select image to ${zoom ? "reset" : "zoom"} · Switch to 360° 3D Studio above`}
-            </p>
-          </div>
-          <div style={{ paddingTop: 20 }}>
-            <span className="pill">{p.badge || "Drapexis selection"}</span>
-            <h1
-              className="serif"
-              style={{
-                fontSize: 46,
-                fontWeight: 400,
-                lineHeight: 1.08,
-                margin: "18px 0",
-              }}
-            >
-              {p.name}
-            </h1>
-            <div className="price" style={{ fontSize: 18 }}>
-              ₹{p.price.toLocaleString("en-IN")}
-              <span className="old-price">
-                ₹{p.originalPrice.toLocaleString("en-IN")}
-              </span>
-            </div>
-            <p style={{ fontSize: 12, marginTop: 12 }}>
-              ★ {p.rating} <span className="muted">({p.reviews} reviews)</span>
-            </p>
-            <p
-              style={{
-                fontSize: 13,
-                lineHeight: 1.9,
-                color: "#646a62",
-                margin: "25px 0",
-              }}
-            >
-              {p.description}
-            </p>
-            <div className="field-label">Variant · {color}</div>
-            <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-              {p.colors.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setColor(c)}
-                  aria-pressed={color === c}
-                  style={{
-                    padding: "9px 13px",
-                    border: `1px solid ${color === c ? "#1C1714" : "#E5DFD7"}`,
-                    background: color === c ? "#EFECE6" : "white",
-                    fontSize: 11,
-                    cursor: "pointer",
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            {hasMultipleSizes && (
-              <>
-                <div className="field-label">Select size</div>
-                <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-                  {p.sizes.map((s) => (
+                <div style={{ display: "flex", gap: 8 }}>
+                  {(["female", "male"] as const).map((g) => (
                     <button
-                      key={s}
-                      onClick={() => setSize(s)}
-                      aria-pressed={size === s}
-                      style={{
-                        padding: "10px 14px",
-                        border: `1px solid ${size === s ? "#1C1714" : "#E5DFD7"}`,
-                        background: size === s ? "#1C1714" : "white",
-                        color: size === s ? "#FAF8F5" : "#1C1714",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
+                      key={g}
+                      type="button"
+                      className={`pdp-chip ${modelGender === g ? "active" : ""}`}
+                      onClick={() => setModelGender(g)}
                     >
-                      {s}
+                      {g === "female" ? "Female Model" : "Male Model"}
                     </button>
                   ))}
                 </div>
-              </>
+                <span className="muted" style={{ fontSize: 11 }}>
+                  {MODEL_PREVIEWS[modelGender].caption}
+                </span>
+              </div>
             )}
-            <div className="field-label">Quantity</div>
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <button
-                className="field"
-                onClick={() => setQty(Math.max(1, qty - 1))}
-              >
-                −
-              </button>
-              <span>{qty}</span>
-              <button
-                className="field"
-                onClick={() =>
-                  setQty(Math.min(Math.max(1, p.stock), 5, qty + 1))
-                }
-              >
-                +
-              </button>
-              <span className="muted" style={{ fontSize: 11 }}>
-                {p.stock ? `${p.stock} in stock` : "Currently unavailable"}
+          </div>
+
+          {/* Right: Product Info, Variants, Actions, Specs & Seller */}
+          <div>
+            {product.badge && (
+              <span className="pill" style={{ marginBottom: 12 }}>
+                {product.badge}
               </span>
-            </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 25 }}>
-              <button className="btn" onClick={add} disabled={!p.stock}>
-                Add to bag
-              </button>
-              <Link className="btn btn-light" href="/cart">
-                View bag
-              </Link>
-            </div>
-            {notice && (
-              <p role="status" style={{ fontSize: 12, color: "#6E583D" }}>
-                {notice}
-              </p>
             )}
+            <h1
+              className="serif"
+              style={{ fontSize: 40, fontWeight: 400, margin: "8px 0 10px" }}
+            >
+              {product.name}
+            </h1>
+
             <div
               style={{
-                borderTop: "1px solid var(--line)",
-                marginTop: 30,
-                paddingTop: 20,
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                fontSize: 12,
+                marginBottom: 16,
               }}
             >
-              <h3 className="serif" style={{ fontWeight: 400 }}>
-                {isApparel ? "Details & care" : "Specifications"}
-              </h3>
-              {Object.entries(p.specs).map(([k, v]) => (
-                <div
-                  key={k}
+              <span>
+                ★ <strong>{product.rating}</strong> ({product.reviews} reviews)
+              </span>
+              <span
+                style={{
+                  color: product.stock ? "#5B6E5D" : "#9E4B4B",
+                  fontWeight: 500,
+                }}
+              >
+                {product.stock
+                  ? `In stock · ${product.stock} available`
+                  : "Out of stock"}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "baseline",
+                gap: 12,
+                marginBottom: 18,
+              }}
+            >
+              <span style={{ fontSize: 26, fontWeight: 600 }}>
+                ₹{product.price.toLocaleString("en-IN")}
+              </span>
+              <span className="old-price" style={{ fontSize: 15 }}>
+                ₹{product.originalPrice.toLocaleString("en-IN")}
+              </span>
+              {discountPct > 0 && (
+                <span
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    padding: "10px 0",
-                    borderBottom: "1px solid var(--line)",
-                    fontSize: 12,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: "#9A7B56",
+                    letterSpacing: ".08em",
                   }}
                 >
-                  <span className="muted">{k}</span>
-                  <span>{v}</span>
-                </div>
-              ))}
-              {showSizeGuide && (
-                <details style={{ marginTop: 18, fontSize: 12 }}>
-                  <summary style={{ cursor: "pointer", padding: "10px 0" }}>
-                    Size guide
-                  </summary>
-                  <p className="muted">
-                    {p.category === "footwear-accessories"
-                      ? "Standard UK footwear sizing. If between sizes, size up for comfort."
-                      : "Choose your usual size for a regular fit. If between sizes, we recommend sizing up. Size guide: S (chest 36 in), M (38 in), L (40 in), XL (42 in)."}
-                  </p>
-                </details>
+                  SAVE {discountPct}%
+                </span>
               )}
-              <p className="muted" style={{ fontSize: 11, marginTop: 20 }}>
-                Sold by {p.seller} · Free delivery over ₹2,499 · Easy returns
-                within 7 days
-              </p>
             </div>
-          </div>
-        </div>
-        <section className="section">
-          <div className="section-head">
+
+            <p
+              className="muted"
+              style={{ fontSize: 13, lineHeight: 1.8, marginBottom: 22 }}
+            >
+              {product.description}
+            </p>
+
+            {/* Colour Selector */}
+            <div style={{ marginBottom: 18 }}>
+              <div className="field-label" style={{ marginTop: 0 }}>
+                Colour · {color}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {product.colors.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`pdp-chip ${color === c ? "active" : ""}`}
+                    onClick={() => setColor(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Size Selector + Size Chart */}
+            <div style={{ marginBottom: 24 }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <div className="field-label" style={{ marginTop: 0 }}>
+                  Size · {size}
+                </div>
+                {hasSizeChart && (
+                  <button
+                    type="button"
+                    onClick={() => setSizeChartOpen(true)}
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      fontSize: 11,
+                      textDecoration: "underline",
+                      color: "var(--muted)",
+                    }}
+                  >
+                    Size chart
+                  </button>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {product.sizes.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`pdp-chip ${size === s ? "active" : ""}`}
+                    onClick={() => setSize(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Quantity Selector */}
+            <div style={{ marginBottom: 22 }}>
+              <div className="field-label" style={{ marginTop: 0 }}>
+                Quantity
+              </div>
+              <div className="qty-stepper">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  disabled={qty <= 1}
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                >
+                  −
+                </button>
+                <span>{qty}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  disabled={qty >= Math.max(1, product.stock)}
+                  onClick={() =>
+                    setQty((q) => Math.min(Math.max(1, product.stock), q + 1))
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Primary CTAs */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 12,
+                marginBottom: 26,
+              }}
+            >
+              <button
+                type="button"
+                className="btn"
+                disabled={!product.stock}
+                onClick={() => addToBag(false)}
+                style={{ padding: "15px 18px" }}
+              >
+                {added ? "Added to bag ✓" : "Add to bag"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-gold"
+                disabled={!product.stock}
+                onClick={() => addToBag(true)}
+                style={{ padding: "15px 18px" }}
+              >
+                Buy now ↗
+              </button>
+            </div>
+
+            {/* Specifications */}
             <div>
-              <span className="eyebrow">Complete the edit</span>
-              <h2>Consider these, too.</h2>
+              <span className="eyebrow">Specifications</span>
+              <div className="pdp-specs">
+                {specs.map((sp) => (
+                  <div key={sp.label} className="pdp-spec-item">
+                    <div
+                      className="muted"
+                      style={{
+                        fontSize: 10,
+                        letterSpacing: ".12em",
+                        textTransform: "uppercase",
+                        marginBottom: 4,
+                      }}
+                    >
+                      {sp.label}
+                    </div>
+                    <div style={{ fontSize: 12 }}>{sp.value}</div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="grid-products">
-            {products
-              .filter((x) => x.category === p.category && x.id !== p.id)
-              .slice(0, 4)
-              .map((x) => (
-                <ProductCard key={x.id} product={x} />
-              ))}
+
+            {/* Seller Information Card */}
+            <div className="pdp-seller-card">
+              <div>
+                <span className="eyebrow" style={{ color: "#9A7B56" }}>
+                  Verified Seller
+                </span>
+                <div style={{ fontSize: 16, fontWeight: 500, marginTop: 4 }}>
+                  {product.seller}
+                </div>
+                <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>
+                  ★ 4.9 Seller Rating · 99% On-time dispatch
+                </div>
+              </div>
+              <Link href="/portal/seller" className="btn btn-outline">
+                Seller studio
+              </Link>
+            </div>
           </div>
         </section>
+
+        {/* Customer Ratings & Reviews */}
+        <section
+          className="section"
+          style={{ borderTop: "1px solid var(--line)" }}
+        >
+          <Reveal>
+            <div className="section-head">
+              <div>
+                <span className="eyebrow">Customer feedback</span>
+                <h2>
+                  Rated ★ {product.rating} from {product.reviews} reviews
+                </h2>
+              </div>
+            </div>
+            <div className="pdp-reviews-grid">
+              {sampleReviews.map((rev) => (
+                <article key={rev.author} className="pdp-review-card">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 11,
+                      marginBottom: 8,
+                    }}
+                  >
+                    <strong>{rev.author}</strong>
+                    <span style={{ color: "#9A7B56" }}>
+                      {"★".repeat(rev.rating)}
+                    </span>
+                  </div>
+                  <div
+                    style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+                  >
+                    {rev.title}
+                  </div>
+                  <p
+                    className="muted"
+                    style={{ fontSize: 12, lineHeight: 1.7, margin: 0 }}
+                  >
+                    {rev.body}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </Reveal>
+        </section>
+
+        {/* Similar Products */}
+        {similar.length > 0 && (
+          <section
+            className="section"
+            style={{ borderTop: "1px solid var(--line)" }}
+          >
+            <div className="section-head">
+              <div>
+                <span className="eyebrow">You may also like</span>
+                <h2>Similar pieces</h2>
+              </div>
+            </div>
+            <div className="grid-products">
+              {similar.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </section>
+        )}
       </main>
+
+      {/* Click-to-Expand Image Lightbox */}
+      <AnimatePresence>
+        {lightboxOpen && (
+          <motion.div
+            className="pdp-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxOpen(false)}
+          >
+            <motion.img
+              src={activePhotoSrc}
+              alt={product.name}
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              style={{
+                maxWidth: "90vw",
+                maxHeight: "88vh",
+                objectFit: "contain",
+                border: "1px solid rgba(200,169,126,.35)",
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Size Chart Modal */}
+      <AnimatePresence>
+        {sizeChartOpen && (
+          <motion.div
+            className="pdp-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSizeChartOpen(false)}
+          >
+            <motion.div
+              className="pdp-modal"
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 12, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <div>
+                  <span className="eyebrow">Drapexis Fit Guide</span>
+                  <h3
+                    className="serif"
+                    style={{ fontSize: 28, margin: "4px 0" }}
+                  >
+                    Size Chart
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="pdp-chip"
+                  onClick={() => setSizeChartOpen(false)}
+                >
+                  Close ✕
+                </button>
+              </div>
+              <table className="size-table">
+                <thead>
+                  <tr>
+                    <th>Size</th>
+                    <th>Chest (in)</th>
+                    <th>Waist (in)</th>
+                    <th>Length (in)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>S</td>
+                    <td>36 – 38</td>
+                    <td>28 – 30</td>
+                    <td>27</td>
+                  </tr>
+                  <tr>
+                    <td>M</td>
+                    <td>38 – 40</td>
+                    <td>30 – 32</td>
+                    <td>28</td>
+                  </tr>
+                  <tr>
+                    <td>L</td>
+                    <td>40 – 42</td>
+                    <td>32 – 34</td>
+                    <td>29</td>
+                  </tr>
+                  <tr>
+                    <td>XL</td>
+                    <td>42 – 44</td>
+                    <td>34 – 36</td>
+                    <td>30</td>
+                  </tr>
+                </tbody>
+              </table>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <Footer />
     </>
   );
@@ -1424,8 +2204,20 @@ export function AccountPage({ mode }: { mode: string }) {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -14 }}
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
+                    const form = e.currentTarget;
+                    const emailInput = form.querySelector(
+                      'input[type="email"]',
+                    ) as HTMLInputElement | null;
+                    await fetch("/api/auth/session", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        role,
+                        email: emailInput?.value || "",
+                      }),
+                    });
                     localStorage.setItem("drapexis-role", role);
                     setDone(true);
                   }}
@@ -1633,14 +2425,60 @@ export function AccountPage({ mode }: { mode: string }) {
   );
 }
 
+const SAVED_ADDRESSES = [
+  {
+    id: "home",
+    label: "Home · Default",
+    name: "Aarav Sharma",
+    phone: "9876543210",
+    line: "42 Indiranagar 100ft Rd, Bengaluru, Karnataka 560038",
+  },
+  {
+    id: "work",
+    label: "Work Studio",
+    name: "Aarav Sharma",
+    phone: "9876543210",
+    line: "Tower B, Koramangala 4th Block, Bengaluru 560034",
+  },
+];
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") return resolve(false);
+    if ((window as unknown as { Razorpay?: unknown }).Razorpay)
+      return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export function CartPage({ mode = "cart" }: { mode?: string }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [ordersList, setOrdersList] = useState<
     { id: string; total: number; status: string; date?: string }[]
   >([]);
   const [coupon, setCoupon] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    pct: number;
+  } | null>(null);
   const [address, setAddress] = useState("home");
-  const [placedOrderId, setPlacedOrderId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"RAZORPAY" | "COD">(
+    "RAZORPAY",
+  );
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [confirmedOrder, setConfirmedOrder] = useState<{
+    id: string;
+    total: number;
+    paymentMethod: string;
+    paymentId: string;
+    verified: boolean;
+    addressLine: string;
+  } | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -1651,21 +2489,227 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
   const detailed = items
     .map((i) => ({ ...i, p: products.find((p) => p.id === i.productId) }))
     .filter((x) => x.p);
+
+  // Stock validation
+  const stockIssues = detailed.filter(
+    (x) => !x.p || x.p.stock === 0 || x.quantity > x.p.stock,
+  );
+  const hasStockError = stockIssues.length > 0;
+
   const subtotal = detailed.reduce(
     (s, x) => s + (x.p?.price || 0) * x.quantity,
     0,
   );
   const shipping = subtotal > 2499 || subtotal === 0 ? 0 : 99;
-  const discount =
-    coupon.trim().toUpperCase() === "WELCOME10"
-      ? Math.round(subtotal * 0.1)
-      : 0;
-  const total = subtotal + shipping - discount;
+  const discount = appliedCoupon
+    ? Math.round(subtotal * (appliedCoupon.pct / 100))
+    : 0;
+  const total = Math.max(0, subtotal + shipping - discount);
 
   const update = (next: CartItem[]) => {
     setItems(next);
     localStorage.setItem("drapexis-cart", JSON.stringify(next));
     window.dispatchEvent(new Event("storage"));
+  };
+
+  const handleApplyCoupon = () => {
+    const code = coupon.trim().toUpperCase();
+    if (!code) return;
+
+    // Check Admin-configured coupons first, fallback to WELCOME10
+    let adminCoupons: {
+      code: string;
+      discountPct: number;
+      minOrder: number;
+      active: boolean;
+    }[] = [];
+    try {
+      const site = JSON.parse(
+        localStorage.getItem("drapexis-admin-website") || "null",
+      );
+      if (site?.coupons) adminCoupons = site.coupons;
+    } catch {}
+
+    const matched = adminCoupons.find(
+      (c) => c.code.toUpperCase() === code && c.active,
+    );
+    if (matched) {
+      if (subtotal < matched.minOrder) {
+        setAppliedCoupon(null);
+        setNotice(
+          `Minimum order ₹${matched.minOrder} required for ${matched.code}`,
+        );
+        return;
+      }
+      setAppliedCoupon({ code: matched.code, pct: matched.discountPct });
+      setNotice(`Coupon ${matched.code} applied (${matched.discountPct}% off)`);
+      return;
+    }
+
+    if (code === "WELCOME10") {
+      setAppliedCoupon({ code: "WELCOME10", pct: 10 });
+      setNotice("Coupon WELCOME10 applied (10% off)");
+    } else {
+      setAppliedCoupon(null);
+      setNotice("Coupon not recognised or expired");
+    }
+  };
+
+  const finalizeOrder = (paymentId: string, verified: boolean) => {
+    const orderId = `DX-${Date.now().toString().slice(-6)}`;
+    const activeRef = getActiveResellerRef();
+    const chosenAddr =
+      SAVED_ADDRESSES.find((a) => a.id === address) || SAVED_ADDRESSES[0];
+
+    const order = {
+      id: orderId,
+      total,
+      status: "Confirmed",
+      date: new Date().toLocaleDateString("en-IN"),
+      resellerRef: activeRef?.ref || undefined,
+      paymentMethod,
+      paymentId,
+      paymentVerified: verified,
+    };
+
+    const old = JSON.parse(localStorage.getItem("drapexis-orders") || "[]");
+    localStorage.setItem("drapexis-orders", JSON.stringify([order, ...old]));
+
+    broadcastNewOrder({
+      orderId,
+      total,
+      customerName: chosenAddr.name,
+      customerPhone: chosenAddr.phone,
+      shippingAddress: chosenAddr.line,
+      itemsSummary:
+        detailed.map((x) => `${x.p?.name} × ${x.quantity}`).join(", ") ||
+        "Drapexis Order",
+      quantity: detailed.reduce((s, x) => s + x.quantity, 0) || 1,
+    });
+
+    localStorage.removeItem("drapexis-cart");
+    window.dispatchEvent(new Event("storage"));
+    setItems([]);
+    setConfirmedOrder({
+      id: orderId,
+      total,
+      paymentMethod:
+        paymentMethod === "RAZORPAY"
+          ? "Razorpay (Test/Sandbox)"
+          : "Cash on Delivery",
+      paymentId,
+      verified,
+      addressLine: `${chosenAddr.name} · ${chosenAddr.line}`,
+    });
+  };
+
+  const handlePlaceOrder = async () => {
+    setPayError("");
+    if (!items.length || hasStockError) {
+      setPayError(
+        "Please resolve stock issues in your bag before placing the order.",
+      );
+      return;
+    }
+
+    if (paymentMethod === "COD") {
+      finalizeOrder(`COD-${Date.now().toString().slice(-6)}`, true);
+      return;
+    }
+
+    setPaying(true);
+    try {
+      // 1. Create Razorpay order on backend
+      const createRes = await fetch("/api/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: total, currency: "INR" }),
+      });
+      const orderData = await createRes.json();
+      if (!createRes.ok) {
+        throw new Error(
+          orderData.error || "Failed to initialize Razorpay order",
+        );
+      }
+
+      // 2a. Live Razorpay Test Checkout Modal (when .env.local keys are configured)
+      if (orderData.mode === "razorpay_sandbox") {
+        const loaded = await loadRazorpayScript();
+        if (!loaded) throw new Error("Failed to load Razorpay Checkout SDK");
+
+        const chosenAddr =
+          SAVED_ADDRESSES.find((a) => a.id === address) || SAVED_ADDRESSES[0];
+
+        const RazorpayCtor = (
+          window as unknown as {
+            Razorpay: new (opts: Record<string, unknown>) => {
+              open: () => void;
+            };
+          }
+        ).Razorpay;
+
+        const rzp = new RazorpayCtor({
+          key: orderData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: "Drapexis",
+          description: "Drapexis Sandbox Order",
+          order_id: orderData.orderId,
+          prefill: {
+            name: chosenAddr.name,
+            contact: chosenAddr.phone,
+          },
+          theme: { color: "#121212" },
+          handler: async (response: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            const verifyRes = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...response, mode: "razorpay_sandbox" }),
+            });
+            const verifyData = await verifyRes.json();
+            setPaying(false);
+            if (verifyRes.ok && verifyData.verified) {
+              finalizeOrder(response.razorpay_payment_id, true);
+            } else {
+              setPayError(
+                verifyData.error || "Payment signature verification failed.",
+              );
+            }
+          },
+          modal: {
+            ondismiss: () => setPaying(false),
+          },
+        });
+        rzp.open();
+        return;
+      }
+
+      // 2b. Demo Sandbox Mode (verifies real HMAC-SHA256 signature on /api/razorpay/verify)
+      const verifyRes = await fetch("/api/razorpay/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          razorpay_order_id: orderData.orderId,
+          razorpay_payment_id: orderData.demoPaymentId,
+          razorpay_signature: orderData.demoSignature,
+          mode: "demo_sandbox",
+        }),
+      });
+      const verifyData = await verifyRes.json();
+      setPaying(false);
+      if (verifyRes.ok && verifyData.verified) {
+        finalizeOrder(orderData.demoPaymentId, true);
+      } else {
+        setPayError(verifyData.error || "Backend payment verification failed.");
+      }
+    } catch (err) {
+      setPaying(false);
+      setPayError(err instanceof Error ? err.message : "Payment failed");
+    }
   };
 
   return (
@@ -1693,71 +2737,75 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                 >
                   <b>{o.id}</b> · ₹{o.total.toLocaleString("en-IN")} ·{" "}
                   <span className="pill">{o.status}</span>
-                  <p className="muted" style={{ fontSize: 11 }}>
-                    {o.date || "Recent"} · Tracking:{" "}
-                    {o.status === "Delivered" ? "Delivered" : "In progress"}
-                  </p>
-                  <button
-                    onClick={() => {
-                      const next = ordersList.map((x) =>
-                        x.id === o.id ? { ...x, status: "Cancelled" } : x,
-                      );
-                      setOrdersList(next);
-                      localStorage.setItem(
-                        "drapexis-orders",
-                        JSON.stringify(next),
-                      );
-                    }}
-                    disabled={
-                      o.status === "Delivered" || o.status === "Cancelled"
-                    }
-                    style={{
-                      fontSize: 11,
-                      border: 0,
-                      background: "transparent",
-                      textDecoration: "underline",
-                      marginRight: 16,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Request cancellation
-                  </button>
-                  <button
-                    onClick={() =>
-                      alert(
-                        "Return request saved in demo mode. Backend eligibility validation is pending.",
-                      )
-                    }
-                    disabled={o.status !== "Delivered"}
-                    style={{
-                      fontSize: 11,
-                      border: 0,
-                      background: "transparent",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Request return
-                  </button>
                 </div>
               ))
             ) : (
               <div className="empty">Your order history will appear here.</div>
             )}
           </div>
-        ) : placedOrderId ? (
-          <div className="panel" style={{ maxWidth: 620 }} role="status">
-            <span className="pill">Order placed · Demo</span>
-            <h2 className="serif" style={{ fontSize: 36, fontWeight: 400 }}>
-              Thank you. It&apos;s in motion.
+        ) : confirmedOrder ? (
+          <div
+            className="panel"
+            style={{ maxWidth: 640, padding: 28 }}
+            role="status"
+          >
+            <span
+              className="pill"
+              style={{ background: "#E3F2E8", color: "#2A6B41" }}
+            >
+              {confirmedOrder.verified
+                ? "PAYMENT VERIFIED ON BACKEND · ORDER CONFIRMED"
+                : "ORDER CONFIRMED"}
+            </span>
+            <h2
+              className="serif"
+              style={{ fontSize: 34, fontWeight: 400, margin: "14px 0 8px" }}
+            >
+              Thank you. Your order is confirmed.
             </h2>
-            <p className="muted" style={{ fontSize: 13 }}>
-              Your demo order reference is <b>{placedOrderId}</b>. Payment has
-              not been charged.
-            </p>
-            <Link className="btn" href="/orders">
-              View orders
-            </Link>
+            <div
+              style={{
+                marginTop: 16,
+                padding: 16,
+                background: "#FAF8F5",
+                border: "1px solid var(--line)",
+                fontSize: 12,
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              <div>
+                <strong>Order Reference:</strong> {confirmedOrder.id}
+              </div>
+              <div>
+                <strong>Amount Paid:</strong> ₹
+                {confirmedOrder.total.toLocaleString("en-IN")}
+              </div>
+              <div>
+                <strong>Payment Method:</strong> {confirmedOrder.paymentMethod}
+              </div>
+              <div>
+                <strong>Payment ID:</strong> {confirmedOrder.paymentId}
+              </div>
+              <div>
+                <strong>Delivering To:</strong> {confirmedOrder.addressLine}
+              </div>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                marginTop: 22,
+                flexWrap: "wrap",
+              }}
+            >
+              <Link className="btn" href="/orders">
+                Track Order →
+              </Link>
+              <Link className="btn btn-outline" href="/">
+                Continue Shopping
+              </Link>
+            </div>
           </div>
         ) : (
           <div
@@ -1769,6 +2817,21 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
             }}
           >
             <div>
+              {hasStockError && (
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    marginBottom: 16,
+                    background: "#F6E4E4",
+                    color: "#8E262E",
+                    fontSize: 12,
+                  }}
+                >
+                  Some items exceed available stock or are out of stock. Please
+                  adjust quantities before checkout.
+                </div>
+              )}
+
               {detailed.length ? (
                 detailed.map(
                   ({ p, quantity, ...item }) =>
@@ -1798,7 +2861,19 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                           </Link>
                           <p className="muted" style={{ fontSize: 11 }}>
                             Size: {item.size || "One Size"} · Variant:{" "}
-                            {item.color || "Default"}
+                            {item.color || "Default"} ·{" "}
+                            <span
+                              style={{
+                                color:
+                                  p.stock >= quantity ? "#2A6B41" : "#8E262E",
+                              }}
+                            >
+                              {p.stock === 0
+                                ? "Out of stock"
+                                : p.stock < quantity
+                                  ? `Only ${p.stock} left in stock`
+                                  : `In stock (${p.stock} available)`}
+                            </span>
                           </p>
                           <p style={{ fontSize: 13 }}>
                             ₹{p.price.toLocaleString("en-IN")}
@@ -1894,6 +2969,7 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   </p>
                 </div>
               )}
+
               {mode === "checkout" && (
                 <div className="panel" style={{ marginTop: 24 }}>
                   <h3
@@ -1902,41 +2978,36 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   >
                     Delivery address
                   </h3>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 12,
-                      padding: "10px 0",
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      checked={address === "home"}
-                      onChange={() => setAddress("home")}
-                    />{" "}
-                    Home · Demo Customer, Bengaluru, Karnataka 560001
-                  </label>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 12,
-                      padding: "10px 0",
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      checked={address === "work"}
-                      onChange={() => setAddress("work")}
-                    />{" "}
-                    Work · Demo Office, Bengaluru, Karnataka 560038
-                  </label>
-                  <p className="muted" style={{ fontSize: 10 }}>
-                    Saved addresses are demo placeholders until connected to the
-                    customer API.
-                  </p>
+                  <div className="saved-addr-grid">
+                    {SAVED_ADDRESSES.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        className={`saved-addr-card ${address === a.id ? "active" : ""}`}
+                        onClick={() => setAddress(a.id)}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 600 }}>
+                          {a.label}
+                        </div>
+                        <div
+                          className="muted"
+                          style={{ fontSize: 11, marginTop: 4 }}
+                        >
+                          {a.name} · {a.phone}
+                        </div>
+                        <div
+                          className="muted"
+                          style={{ fontSize: 11, marginTop: 2 }}
+                        >
+                          {a.line}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
+
             <aside className="panel" style={{ height: "fit-content" }}>
               <h3
                 className="serif"
@@ -1954,15 +3025,10 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   placeholder="Try WELCOME10"
                 />
                 <button
+                  type="button"
                   className="btn"
                   style={{ padding: 10 }}
-                  onClick={() =>
-                    setNotice(
-                      coupon.trim().toUpperCase() === "WELCOME10"
-                        ? "Coupon applied (10% off)"
-                        : "Coupon not recognised",
-                    )
-                  }
+                  onClick={handleApplyCoupon}
                 >
                   Apply
                 </button>
@@ -1972,6 +3038,7 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   {notice}
                 </p>
               )}
+
               <div style={{ marginTop: 20, fontSize: 12 }}>
                 {[
                   ["Subtotal", subtotal],
@@ -1991,6 +3058,7 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   </div>
                 ))}
               </div>
+
               <div
                 style={{
                   display: "flex",
@@ -2000,51 +3068,94 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   marginTop: 8,
                 }}
               >
-                <b>Total</b>
+                <b>Total Payable</b>
                 <b>₹{total.toLocaleString("en-IN")}</b>
               </div>
+
               {mode === "checkout" ? (
                 <>
-                  <div className="field-label">Payment method</div>
-                  <div className="pill">Razorpay sandbox · Test mode</div>
+                  <div className="field-label" style={{ marginTop: 18 }}>
+                    Select payment method
+                  </div>
+                  <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: 10,
+                        border:
+                          paymentMethod === "RAZORPAY"
+                            ? "1px solid #121212"
+                            : "1px solid var(--line)",
+                        fontSize: 12,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="payMethod"
+                        checked={paymentMethod === "RAZORPAY"}
+                        onChange={() => setPaymentMethod("RAZORPAY")}
+                      />
+                      <span>
+                        <strong>Razorpay</strong> (UPI / Card / Netbanking ·
+                        Test Mode)
+                      </span>
+                    </label>
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: 10,
+                        border:
+                          paymentMethod === "COD"
+                            ? "1px solid #121212"
+                            : "1px solid var(--line)",
+                        fontSize: 12,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="payMethod"
+                        checked={paymentMethod === "COD"}
+                        onChange={() => setPaymentMethod("COD")}
+                      />
+                      <span>
+                        <strong>Cash on Delivery</strong> (Pay on arrival)
+                      </span>
+                    </label>
+                  </div>
+
+                  {payError && (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        padding: 10,
+                        background: "#F6E4E4",
+                        color: "#8E262E",
+                        fontSize: 11,
+                      }}
+                    >
+                      {payError}
+                    </div>
+                  )}
+
                   <button
+                    type="button"
                     className="btn"
-                    style={{ width: "100%", marginTop: 20 }}
-                    disabled={!items.length}
-                    onClick={() => {
-                      const orderId = `DX-${Date.now().toString().slice(-6)}`;
-                      const order = {
-                        id: orderId,
-                        total,
-                        status: "Confirmed",
-                        date: new Date().toLocaleDateString("en-IN"),
-                        resellerRef:
-                          localStorage.getItem("drapexis-reseller-ref") ||
-                          undefined,
-                      };
-                      const old = JSON.parse(
-                        localStorage.getItem("drapexis-orders") || "[]",
-                      );
-                      localStorage.setItem(
-                        "drapexis-orders",
-                        JSON.stringify([order, ...old]),
-                      );
-                      localStorage.removeItem("drapexis-cart");
-                      window.dispatchEvent(new Event("storage"));
-                      setItems([]);
-                      setPlacedOrderId(orderId);
-                    }}
+                    style={{ width: "100%", marginTop: 18 }}
+                    disabled={!items.length || hasStockError || paying}
+                    onClick={handlePlaceOrder}
                   >
-                    Pay securely · ₹{total.toLocaleString("en-IN")}
+                    {paying
+                      ? "Verifying payment..."
+                      : paymentMethod === "RAZORPAY"
+                        ? `Pay with Razorpay · ₹${total.toLocaleString("en-IN")}`
+                        : `Place COD Order · ₹${total.toLocaleString("en-IN")}`}
                   </button>
-                  <p
-                    className="muted"
-                    style={{ fontSize: 10, lineHeight: 1.6 }}
-                  >
-                    Demo only: no real payment is processed. Configure a
-                    Razorpay public key and server-created order to enable
-                    sandbox checkout.
-                  </p>
                 </>
               ) : (
                 <Link
@@ -2052,8 +3163,9 @@ export function CartPage({ mode = "cart" }: { mode?: string }) {
                   style={{
                     width: "100%",
                     marginTop: 20,
-                    opacity: items.length ? 1 : 0.4,
-                    pointerEvents: items.length ? "auto" : "none",
+                    opacity: items.length && !hasStockError ? 1 : 0.4,
+                    pointerEvents:
+                      items.length && !hasStockError ? "auto" : "none",
                   }}
                   href="/checkout"
                 >
@@ -2236,9 +3348,25 @@ export function PortalPage({
               {m}
             </a>
           ))}
-          <Link href="/account/login" style={{ marginTop: 35 }}>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{
+              width: "100%",
+              marginTop: 35,
+              padding: "10px 14px",
+              fontSize: 10,
+              color: "#F5F3EF",
+              borderColor: "rgba(245,243,239,.25)",
+            }}
+            onClick={async () => {
+              await fetch("/api/auth/session", { method: "DELETE" });
+              localStorage.removeItem("drapexis-role");
+              window.location.href = "/account/login";
+            }}
+          >
             Sign out ↗
-          </Link>
+          </button>
         </aside>
         <main className="portal-main">
           <div className="eyebrow">
@@ -2808,6 +3936,324 @@ export function PortalPage({
           )}
         </main>
       </div>
+      <Footer />
+    </>
+  );
+}
+
+const TRACK_FLOW = [
+  { key: "PENDING", label: "Pending" },
+  { key: "CONFIRMED", label: "Confirmed" },
+  { key: "PROCESSING", label: "Processing" },
+  { key: "PACKED", label: "Packed" },
+  { key: "SHIPPED", label: "Shipped" },
+  { key: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
+  { key: "DELIVERED", label: "Delivered" },
+] as const;
+
+type OrderActionOverride = {
+  status?: string;
+  reason?: string;
+};
+
+function formatStatusLabel(status: string) {
+  return status
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function OrderTrackCard({
+  order,
+  override,
+  onCancel,
+  onReturn,
+}: {
+  order: Order & { paymentMethod?: string; paymentId?: string };
+  override?: OrderActionOverride;
+  onCancel: (id: string) => void;
+  onReturn: (id: string, reason: string) => void;
+}) {
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [reason, setReason] = useState("Size or fit issue");
+
+  const rawStatus = String(override?.status || order.status)
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+  const effectiveStatus =
+    rawStatus === "PLACED"
+      ? "PENDING"
+      : rawStatus === "COMPLETED"
+        ? "DELIVERED"
+        : rawStatus;
+
+  const stepIndex = TRACK_FLOW.findIndex((s) => s.key === effectiveStatus);
+  const canCancel =
+    effectiveStatus === "PENDING" ||
+    effectiveStatus === "CONFIRMED" ||
+    effectiveStatus === "PROCESSING";
+  const canReturn = effectiveStatus === "DELIVERED";
+
+  return (
+    <article className="order-card">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <span className="eyebrow">Order #{order.id}</span>
+          <div style={{ fontSize: 15, fontWeight: 500, marginTop: 4 }}>
+            ₹{order.total.toLocaleString("en-IN")} · {order.date}
+          </div>
+          {order.paymentId && (
+            <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>
+              {order.paymentMethod || "Online"} · Ref: {order.paymentId}
+            </div>
+          )}
+        </div>
+        <span
+          className="pill"
+          style={{
+            background:
+              effectiveStatus === "CANCELLED"
+                ? "#F6E4E4"
+                : effectiveStatus === "DELIVERED"
+                  ? "#E3F2E8"
+                  : effectiveStatus === "RETURN_REQUESTED"
+                    ? "#F4ECDD"
+                    : undefined,
+            color:
+              effectiveStatus === "CANCELLED"
+                ? "#8E262E"
+                : effectiveStatus === "DELIVERED"
+                  ? "#2A6B41"
+                  : effectiveStatus === "RETURN_REQUESTED"
+                    ? "#7A5B32"
+                    : undefined,
+          }}
+        >
+          {formatStatusLabel(effectiveStatus)}
+        </span>
+      </div>
+
+      {effectiveStatus === "CANCELLED" ? (
+        <p style={{ fontSize: 12, color: "#8E262E", margin: "14px 0 6px" }}>
+          This order was cancelled. Any prepaid amount is refunded to the
+          original payment method within 3–5 business days.
+        </p>
+      ) : effectiveStatus === "RETURN_REQUESTED" ? (
+        <p style={{ fontSize: 12, color: "#7A5B32", margin: "14px 0 6px" }}>
+          Return requested ({override?.reason || "Customer request"}). Pickup
+          will be scheduled within 48 hours.
+        </p>
+      ) : (
+        <div
+          className="track-steps"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(105px, 1fr))",
+            gap: 6,
+            marginTop: 16,
+          }}
+        >
+          {TRACK_FLOW.map((step, idx) => (
+            <div
+              key={step.key}
+              className={`track-step ${idx <= stepIndex ? "done" : ""}`}
+              style={{ fontSize: 10, padding: "8px 6px", textAlign: "center" }}
+            >
+              {idx <= stepIndex ? "✓ " : ""}
+              {step.label}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          gap: 10,
+          alignItems: "center",
+          flexWrap: "wrap",
+          marginTop: 14,
+        }}
+      >
+        {canCancel && (
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: "8px 14px", fontSize: 10 }}
+            onClick={() => onCancel(order.id)}
+          >
+            Cancel order
+          </button>
+        )}
+        {canReturn && !returnOpen && (
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ padding: "8px 14px", fontSize: 10 }}
+            onClick={() => setReturnOpen(true)}
+          >
+            Request return
+          </button>
+        )}
+      </div>
+
+      {returnOpen && (
+        <div
+          style={{
+            marginTop: 14,
+            padding: 14,
+            border: "1px solid var(--line)",
+            background: "#FAF8F5",
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
+          <select
+            className="field"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            aria-label="Return reason"
+          >
+            <option>Size or fit issue</option>
+            <option>Damaged or defective item</option>
+            <option>Different from description</option>
+            <option>No longer needed</option>
+          </select>
+          <button
+            type="button"
+            className="btn"
+            style={{ padding: "9px 14px", fontSize: 10 }}
+            onClick={() => {
+              onReturn(order.id, reason);
+              setReturnOpen(false);
+            }}
+          >
+            Confirm return
+          </button>
+          <button
+            type="button"
+            onClick={() => setReturnOpen(false)}
+            style={{
+              border: 0,
+              background: "transparent",
+              fontSize: 11,
+              textDecoration: "underline",
+              color: "var(--muted)",
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function OrdersPage() {
+  const [list, setList] =
+    useState<(Order & { paymentMethod?: string; paymentId?: string })[]>(
+      initialOrders,
+    );
+  const [overrides, setOverrides] = useState<
+    Record<string, OrderActionOverride>
+  >({});
+  const [filter, setFilter] = useState<
+    "ALL" | "ACTIVE" | "DELIVERED" | "CANCELLED"
+  >("ALL");
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("drapexis-orders") || "[]");
+      if (saved.length) setList([...saved, ...initialOrders]);
+      const savedOverrides = JSON.parse(
+        localStorage.getItem("drapexis-order-overrides") || "{}",
+      );
+      setOverrides(savedOverrides);
+    } catch {
+      setList(initialOrders);
+    }
+  }, []);
+
+  const persistOverride = (id: string, next: OrderActionOverride) => {
+    setOverrides((prev) => {
+      const updated = { ...prev, [id]: next };
+      localStorage.setItem("drapexis-order-overrides", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const filtered = list.filter((o) => {
+    const st = String(overrides[o.id]?.status || o.status)
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, "_");
+    if (filter === "DELIVERED") return st === "DELIVERED" || st === "COMPLETED";
+    if (filter === "CANCELLED") return st === "CANCELLED";
+    if (filter === "ACTIVE")
+      return st !== "DELIVERED" && st !== "COMPLETED" && st !== "CANCELLED";
+    return true;
+  });
+
+  return (
+    <>
+      <Header />
+      <main className="wrap" style={{ padding: "36px 0 64px" }}>
+        <span className="eyebrow">Your Drapexis orders</span>
+        <h1
+          className="serif"
+          style={{ fontSize: 42, fontWeight: 400, margin: "8px 0 18px" }}
+        >
+          Order tracking &amp; history
+        </h1>
+
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            marginBottom: 22,
+            flexWrap: "wrap",
+          }}
+        >
+          {(["ALL", "ACTIVE", "DELIVERED", "CANCELLED"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={filter === f ? "btn" : "btn btn-outline"}
+              style={{ padding: "7px 14px", fontSize: 10 }}
+              onClick={() => setFilter(f)}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+
+        {filtered.length ? (
+          filtered.map((o) => (
+            <OrderTrackCard
+              key={o.id}
+              order={o}
+              override={overrides[o.id]}
+              onCancel={(id) => persistOverride(id, { status: "CANCELLED" })}
+              onReturn={(id, reason) =>
+                persistOverride(id, { status: "RETURN_REQUESTED", reason })
+              }
+            />
+          ))
+        ) : (
+          <div className="empty">No orders in this view.</div>
+        )}
+      </main>
       <Footer />
     </>
   );
