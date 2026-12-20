@@ -1,45 +1,117 @@
 "use client";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Float, ContactShadows, Environment } from "@react-three/drei";
+import {
+  ContactShadows,
+  Environment,
+  Float,
+  Sparkles,
+} from "@react-three/drei";
 import { useEffect, useRef, useState } from "react";
-import type { Group } from "three";
+import * as THREE from "three";
 
-function Bag() {
-  const ref = useRef<Group>(null);
+function LuxurySculpture() {
+  const root = useRef<THREE.Group>(null);
+  const ringA = useRef<THREE.Mesh>(null);
+  const ringB = useRef<THREE.Mesh>(null);
 
   useFrame((state, delta) => {
-    if (ref.current) {
-      ref.current.rotation.y += delta * 0.25;
-      ref.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.5) * 0.05;
+    const t = state.clock.elapsedTime;
+    if (root.current) {
+      // Smooth cursor tracking + gentle idle rotation
+      const targetY = state.pointer.x * 0.55 + t * 0.22;
+      const targetX = -state.pointer.y * 0.28 + Math.sin(t * 0.6) * 0.06;
+      root.current.rotation.y = THREE.MathUtils.lerp(
+        root.current.rotation.y,
+        targetY,
+        0.06,
+      );
+      root.current.rotation.x = THREE.MathUtils.lerp(
+        root.current.rotation.x,
+        targetX,
+        0.06,
+      );
+    }
+    if (ringA.current) {
+      ringA.current.rotation.z += delta * 0.22;
+      ringA.current.rotation.x = Math.PI / 3 + Math.sin(t * 0.4) * 0.15;
+    }
+    if (ringB.current) {
+      ringB.current.rotation.y -= delta * 0.18;
+      ringB.current.rotation.z = -Math.PI / 4 + Math.cos(t * 0.35) * 0.12;
     }
   });
 
   return (
-    <group position={[-1.45, 0.25, 0]} scale={0.72}>
-      <Float speed={1.2} rotationIntensity={0.16} floatIntensity={0.45}>
-        <group ref={ref}>
-          <mesh castShadow>
-            <boxGeometry args={[1.15, 1.45, 0.36]} />
-            <meshStandardMaterial
-              color="#b6a27e"
-              roughness={0.65}
-              metalness={0.05}
+    <group position={[0.25, 0.05, 0]}>
+      <Float speed={1.4} rotationIntensity={0.18} floatIntensity={0.45}>
+        <group ref={root}>
+          {/* Sculpted Obsidian Luxury Tote / Monolith */}
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[1.38, 1.62, 0.48]} />
+            <meshPhysicalMaterial
+              color="#141416"
+              roughness={0.22}
+              metalness={0.35}
+              clearcoat={0.9}
+              clearcoatRoughness={0.15}
             />
           </mesh>
-          <mesh position={[0, 0.8, 0]}>
-            <torusGeometry args={[0.32, 0.045, 12, 32, Math.PI]} />
-            <meshStandardMaterial color="#4a5548" roughness={0.5} />
+          {/* Champagne Gold Top Trim */}
+          <mesh position={[0, 0.78, 0]}>
+            <boxGeometry args={[1.41, 0.07, 0.51]} />
+            <meshStandardMaterial
+              color="#C8A97E"
+              metalness={0.92}
+              roughness={0.22}
+            />
+          </mesh>
+          {/* Gold Clasp Medallion */}
+          <mesh position={[0, 0.15, 0.25]}>
+            <octahedronGeometry args={[0.16, 0]} />
+            <meshStandardMaterial
+              color="#DFC094"
+              metalness={0.95}
+              roughness={0.15}
+            />
+          </mesh>
+          {/* Sculpted Gold Handle */}
+          <mesh position={[0, 0.84, 0]}>
+            <torusGeometry args={[0.38, 0.042, 16, 48, Math.PI]} />
+            <meshStandardMaterial
+              color="#C8A97E"
+              metalness={0.92}
+              roughness={0.2}
+            />
           </mesh>
         </group>
-        <mesh position={[0.72, -0.38, 0.22]}>
-          <sphereGeometry args={[0.32, 32, 32]} />
+
+        {/* Orbital Gold Rings */}
+        <mesh ref={ringA} rotation={[Math.PI / 3, 0.2, 0]}>
+          <torusGeometry args={[1.65, 0.014, 16, 96]} />
           <meshStandardMaterial
-            color="#788b7b"
-            roughness={0.35}
-            metalness={0.1}
+            color="#C8A97E"
+            metalness={0.95}
+            roughness={0.18}
+          />
+        </mesh>
+        <mesh ref={ringB} rotation={[-Math.PI / 4, -0.3, 0]}>
+          <torusGeometry args={[1.95, 0.009, 16, 96]} />
+          <meshStandardMaterial
+            color="#8A7250"
+            metalness={0.9}
+            roughness={0.25}
           />
         </mesh>
       </Float>
+
+      <Sparkles
+        count={45}
+        scale={5}
+        size={1.8}
+        speed={0.35}
+        opacity={0.55}
+        color="#DFC094"
+      />
     </group>
   );
 }
@@ -48,9 +120,7 @@ export default function HeroScene() {
   const [staticMode, setStaticMode] = useState(false);
 
   useEffect(() => {
-    const media = window.matchMedia(
-      "(max-width: 640px), (prefers-reduced-motion: reduce)",
-    );
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setStaticMode(media.matches);
     update();
     media.addEventListener("change", update);
@@ -63,36 +133,36 @@ export default function HeroScene() {
         aria-hidden="true"
         style={{
           position: "absolute",
-          inset: "8% 0",
-          pointerEvents: "none",
+          inset: 0,
           background:
-            "radial-gradient(ellipse at 30% 45%, #c4cfbf 0, transparent 58%)",
+            "radial-gradient(circle at 60% 45%, rgba(200,169,126,.22) 0%, transparent 60%)",
         }}
       />
     );
   }
 
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "absolute",
-        inset: 0,
-        pointerEvents: "none",
-        opacity: 0.94,
-        zIndex: 2,
-      }}
-    >
+    <div style={{ position: "absolute", inset: 0 }}>
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [0, 0, 5.2], fov: 40 }}
+        camera={{ position: [0, 0.1, 5.4], fov: 38 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <ambientLight intensity={1.4} />
-        <directionalLight position={[3, 4, 5]} intensity={2.2} />
-        <Bag />
-        <ContactShadows position={[-1.45, -1.1, 0]} opacity={0.2} blur={2.2} />
-        <Environment preset="studio" />
+        <ambientLight intensity={0.7} />
+        <directionalLight
+          position={[4, 5, 5]}
+          intensity={2.4}
+          color="#FFF3E0"
+        />
+        <pointLight position={[-4, -2, 3]} intensity={1.4} color="#C8A97E" />
+        <LuxurySculpture />
+        <ContactShadows
+          position={[0.25, -1.65, 0]}
+          opacity={0.55}
+          blur={2.4}
+          color="#000000"
+        />
+        <Environment preset="city" />
       </Canvas>
     </div>
   );

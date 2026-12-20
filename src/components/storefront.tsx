@@ -4,11 +4,40 @@ import { useEffect, useMemo, useState } from "react";
 import { categories, orders as initialOrders, products } from "@/data/mock";
 import type { Product, Role, CartItem, Order, OrderStatus } from "@/types";
 import dynamic from "next/dynamic";
+import {
+  EditorialLine,
+  Reveal,
+  StaggerGrid,
+  StaggerItem,
+} from "@/components/motion-primitives";
+import { AnimatePresence, motion } from "framer-motion";
 
 const HeroScene = dynamic(() => import("@/components/hero-scene"), {
   ssr: false,
   loading: () => null,
 });
+
+const Product3DViewer = dynamic(
+  () => import("@/components/product-3d-viewer"),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        style={{
+          height: "100%",
+          display: "grid",
+          placeItems: "center",
+          color: "#C8A97E",
+          fontSize: 11,
+          letterSpacing: ".18em",
+          textTransform: "uppercase",
+        }}
+      >
+        Initializing 3D Studio…
+      </div>
+    ),
+  },
+);
 
 const APPAREL_CATS = new Set(["mens", "womens", "kids", "girls"]);
 const SIZED_CATS = new Set([
@@ -18,6 +47,39 @@ const SIZED_CATS = new Set([
   "girls",
   "footwear-accessories",
 ]);
+
+const ATELIER_ITEMS = [
+  {
+    id: "electronics",
+    label: "Acoustic",
+    title: "Pulse Wireless Headphones",
+    subtitle: "Brushed anodized alloy & spatial acoustic chambers",
+    href: "/category/electronics",
+  },
+  {
+    id: "footwear-accessories",
+    label: "Horology",
+    title: "Sculpted Minimalist Timepiece",
+    subtitle: "38mm stainless bezel with sapphire-grade clarity",
+    href: "/category/footwear-accessories",
+  },
+  {
+    id: "beauty",
+    label: "Fragrance",
+    title: "Cedar & Vetiver Eau de Parfum",
+    subtitle: "Refractive heavy-wall glass & champagne gold collar",
+    href: "/category/beauty",
+  },
+  {
+    id: "womens",
+    label: "Atelier",
+    title: "Obsidian Monolith Edition",
+    subtitle: "Architectural proportions with signature gold hardware",
+    href: "/category/womens",
+  },
+];
+
+const ATELIER_FINISHES = ["Onyx", "Champagne", "Ivory", "Sage"];
 
 export function Header() {
   const [count, setCount] = useState(0);
@@ -45,10 +107,7 @@ export function Header() {
 
   return (
     <>
-      <div className="topbar">
-        Complimentary delivery on orders over ₹2,499 · Thoughtfully chosen,
-        always
-      </div>
+      <div className="topbar"></div>
       <header className="site-header">
         <div className="wrap header-main">
           <button
@@ -61,7 +120,7 @@ export function Header() {
             ☰
           </button>
           <Link href="/" className="brand">
-            drape<span>xis</span>.
+            Drape<span>xis</span>
           </Link>
           <nav className="nav" aria-label="Main navigation">
             {categories.slice(0, 5).map((c) => (
@@ -87,7 +146,7 @@ export function Header() {
                   top: "calc(100% + 10px)",
                   left: 0,
                   minWidth: 210,
-                  background: "#f6f6f1",
+                  background: "#FAF8F5",
                   border: "1px solid var(--line)",
                   padding: "8px 0",
                   zIndex: 40,
@@ -120,7 +179,7 @@ export function Header() {
               <input
                 className="search"
                 aria-label="Search products"
-                placeholder="Search the edit ↗"
+                placeholder="Search  ↗"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -164,11 +223,13 @@ export function Footer() {
       <div className="wrap">
         <div className="footer-grid">
           <div>
-            <div className="brand">drapexis.</div>
+            <div className="brand">
+              Drape<span>xis</span>
+            </div>
             <p
               style={{
                 maxWidth: 290,
-                color: "#c2c8bd",
+                color: "#B8B0A6",
                 fontSize: 13,
                 lineHeight: 1.8,
               }}
@@ -176,12 +237,12 @@ export function Footer() {
               A more considered way to discover the things you love. Thoughtful
               design, everyday utility, lasting style.
             </p>
-            <p className="eyebrow" style={{ color: "#b5c0b5", marginTop: 25 }}>
+            <p className="eyebrow" style={{ color: "#C8A97E", marginTop: 25 }}>
               Made for the everyday extraordinary.
             </p>
           </div>
           <div>
-            <b className="eyebrow" style={{ color: "white" }}>
+            <b className="eyebrow" style={{ color: "#F5F3EF" }}>
               Discover
             </b>
             {categories.map((c) => (
@@ -191,7 +252,7 @@ export function Footer() {
             ))}
           </div>
           <div>
-            <b className="eyebrow" style={{ color: "white" }}>
+            <b className="eyebrow" style={{ color: "#F5F3EF" }}>
               Your account
             </b>
             <Link href="/portal/customer">My account</Link>
@@ -200,7 +261,7 @@ export function Footer() {
             <Link href="/cart">Shopping bag</Link>
           </div>
           <div>
-            <b className="eyebrow" style={{ color: "white" }}>
+            <b className="eyebrow" style={{ color: "#F5F3EF" }}>
               Marketplace
             </b>
             <Link href="/portal/seller">Sell with us</Link>
@@ -211,13 +272,13 @@ export function Footer() {
         </div>
         <div
           style={{
-            borderTop: "1px solid #ffffff25",
+            borderTop: "1px solid rgba(200,169,126,.2)",
             marginTop: 45,
             paddingTop: 20,
             display: "flex",
             justifyContent: "space-between",
             fontSize: 10,
-            color: "#b5c0b5",
+            color: "#9B9287",
           }}
         >
           <span>© 2026 Drapexis · Infora Softwares</span>
@@ -296,7 +357,7 @@ export function ProductCard({ product }: { product: Product }) {
             right: 12,
             top: 10,
             border: 0,
-            background: "#f6f6f1dd",
+            background: "#FAF8F5dd",
             borderRadius: 30,
             width: 34,
             height: 34,
@@ -348,198 +409,310 @@ export function ProductCard({ product }: { product: Product }) {
 
 export function HomePage() {
   const featured = products.filter((p) => p.featured).slice(0, 4);
+  const [atelierIdx, setAtelierIdx] = useState(0);
+  const [atelierFinish, setAtelierFinish] = useState("Onyx");
+  const activeAtelier = ATELIER_ITEMS[atelierIdx];
+
   return (
     <>
       <Header />
       <main>
+        {/* Dark Luxury Interactive 3D Hero */}
         <section className="hero">
           <div className="wrap">
             <div className="hero-copy">
-              <span className="eyebrow">The new season / 2026</span>
+              <span className="eyebrow" style={{ color: "#C8A97E" }}>
+                Explore! What you need
+              </span>
               <h1 className="serif">
-                A little more
-                <br />
-                <i>you.</i> A lot more
-                <br />
-                considered.
+                <EditorialLine delay={0.05}>A little more</EditorialLine>
+                <EditorialLine delay={0.18}>
+                  <i>you.</i> A lot more
+                </EditorialLine>
+                <EditorialLine delay={0.3}>considered.</EditorialLine>
               </h1>
               <p
                 style={{
-                  maxWidth: 360,
-                  lineHeight: 1.8,
+                  maxWidth: 390,
+                  lineHeight: 1.85,
                   fontSize: 13,
-                  color: "#586158",
+                  color: "#C4BBB0",
                 }}
               >
-                Discover pieces that bring intention to the everyday. A curated
-                world of style, design and things worth keeping.
+                Discover curated fashion, lifestyle, and everyday essentials
+                from independent sellers—crafted to wear, keep, and share.
               </p>
               <div
                 style={{
                   display: "flex",
                   gap: 12,
-                  marginTop: 28,
+                  marginTop: 30,
                   flexWrap: "wrap",
                 }}
               >
-                <Link className="btn" href="/category/womens">
-                  Explore the edit ↗
+                <Link className="btn btn-gold" href="/category/womens">
+                  Explore ↗
                 </Link>
-                <Link className="btn btn-light" href="/category/mens">
-                  For him
-                </Link>
+                <a className="btn btn-outline-light" href="#atelier-3d">
+                  Enter 3D Studio
+                </a>
               </div>
             </div>
           </div>
           <div className="hero-art">
             <HeroScene />
-            <img
-              src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000"
-              alt="Editorial fashion campaign"
-            />
-            <div className="float-card float-one">
-              The everyday edit <span style={{ color: "#a18b62" }}>✳</span>
-            </div>
-            <div className="float-card float-two">
-              Objects of intention — 01
-            </div>
           </div>
         </section>
+
+        {/* 8 Categories */}
         <section className="section">
           <div className="wrap">
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">Find your point of view</span>
-                <h2>Explore the world of Drapexis</h2>
+            <Reveal>
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">Find your point of view</span>
+                  <h2>Explore the world of Drapexis</h2>
+                </div>
+                <span className="muted" style={{ fontSize: 12 }}></span>
               </div>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Eight considered categories
-              </span>
-            </div>
-            <div className="category-strip">
+            </Reveal>
+            <StaggerGrid className="category-strip">
               {categories.map((c, i) => (
-                <Link
-                  className="category-chip"
-                  key={c.slug}
-                  href={`/category/${c.slug}`}
-                >
-                  <span
-                    style={{
-                      display: "block",
-                      font: "24px Georgia",
-                      color: c.accent,
-                      marginBottom: 8,
-                    }}
+                <StaggerItem key={c.slug}>
+                  <Link
+                    className="category-chip"
+                    style={{ display: "block", height: "100%" }}
+                    href={`/category/${c.slug}`}
                   >
-                    0{i + 1}
-                  </span>
-                  {c.name}
-                </Link>
+                    <span
+                      style={{
+                        display: "block",
+                        font: "24px Georgia",
+                        color: c.accent,
+                        marginBottom: 8,
+                      }}
+                    >
+                      0{i + 1}
+                    </span>
+                    {c.name}
+                  </Link>
+                </StaggerItem>
               ))}
+            </StaggerGrid>
+          </div>
+        </section>
+
+        {/* Featured Products */}
+        <section className="section" style={{ background: "#F2EFE9" }}>
+          <div className="wrap">
+            <Reveal>
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">A considered selection</span>
+                  <h2>Pieces to keep close.</h2>
+                </div>
+                <Link href="/search" className="eyebrow">
+                  Shop all ↗
+                </Link>
+              </div>
+            </Reveal>
+            <StaggerGrid className="grid-products">
+              {featured.map((p) => (
+                <StaggerItem key={p.id}>
+                  <ProductCard product={p} />
+                </StaggerItem>
+              ))}
+            </StaggerGrid>
+          </div>
+        </section>
+
+        {/* Interactive 3D Atelier Showcase */}
+        <section id="atelier-3d" className="atelier-section">
+          <div className="wrap">
+            <div className="atelier-grid">
+              <div className="atelier-stage">
+                <Product3DViewer
+                  category={activeAtelier.id}
+                  colorName={atelierFinish}
+                  label={activeAtelier.label}
+                />
+              </div>
+              <Reveal delay={0.1}>
+                <span className="eyebrow" style={{ color: "#C8A97E" }}>
+                  The New Season / 2026
+                </span>
+                <h1 className="serif">
+                  <EditorialLine delay={0.05}>A little more</EditorialLine>
+                  <EditorialLine delay={0.18}>
+                    <i>you.</i> A lot more
+                  </EditorialLine>
+                  <EditorialLine delay={0.3}>considered.</EditorialLine>
+                </h1>
+                <p
+                  style={{
+                    maxWidth: 390,
+                    lineHeight: 1.85,
+                    fontSize: 13,
+                    color: "#C4BBB0",
+                  }}
+                >
+                  Discover curated fashion, lifestyle, and everyday essentials
+                  from independent sellers—crafted to wear, keep, and share.
+                </p>
+
+                <div
+                  className="eyebrow"
+                  style={{ color: "#9B9287", marginBottom: 10 }}
+                >
+                  Select Object
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    marginBottom: 22,
+                  }}
+                >
+                  {ATELIER_ITEMS.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`atelier-tab ${atelierIdx === idx ? "active" : ""}`}
+                      onClick={() => setAtelierIdx(idx)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  className="eyebrow"
+                  style={{ color: "#9B9287", marginBottom: 10 }}
+                >
+                  Material Finish · {atelierFinish}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    marginBottom: 28,
+                  }}
+                >
+                  {ATELIER_FINISHES.map((fin) => (
+                    <button
+                      key={fin}
+                      type="button"
+                      className={`atelier-tab ${atelierFinish === fin ? "active" : ""}`}
+                      onClick={() => setAtelierFinish(fin)}
+                    >
+                      {fin}
+                    </button>
+                  ))}
+                </div>
+
+                <Link className="btn btn-gold" href={activeAtelier.href}>
+                  Shop {activeAtelier.label} ↗
+                </Link>
+              </Reveal>
             </div>
           </div>
         </section>
-        <section className="section" style={{ background: "#eeefe9" }}>
-          <div className="wrap">
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">A considered selection</span>
-                <h2>Pieces to keep close.</h2>
+
+        {/* Editorial Banners */}
+        <section className="section">
+          <Reveal>
+            <div
+              className="wrap"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))",
+                gap: 18,
+              }}
+            >
+              <div
+                className="banner"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to top, rgba(11,11,12,.76), rgba(11,11,12,.22)), url(https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1000)",
+                }}
+              >
+                <div>
+                  <span className="eyebrow" style={{ color: "#DFC094" }}>
+                    The style journal
+                  </span>
+                  <h2
+                    className="serif"
+                    style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
+                  >
+                    New season,
+                    <br />
+                    new stories.
+                  </h2>
+                  <Link className="btn btn-gold" href="/category/womens">
+                    Discover more
+                  </Link>
+                </div>
               </div>
-              <Link href="/search" className="eyebrow">
-                Shop all ↗
+              <div
+                className="banner"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to top, rgba(11,11,12,.78), rgba(11,11,12,.28)), url(https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1000)",
+                }}
+              >
+                <div>
+                  <span className="eyebrow" style={{ color: "#DFC094" }}>
+                    Technology, thoughtfully
+                  </span>
+                  <h2
+                    className="serif"
+                    style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
+                  >
+                    Everyday,
+                    <br />
+                    elevated.
+                  </h2>
+                  <Link className="btn btn-gold" href="/category/electronics">
+                    Explore tech
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        {/* Reseller Callout */}
+        <section className="section" style={{ paddingTop: 0 }}>
+          <Reveal>
+            <div
+              className="wrap"
+              style={{
+                textAlign: "center",
+                padding: "52px 20px",
+                background: "#EFECE6",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <span className="eyebrow">
+                A marketplace with more possibility
+              </span>
+              <h2
+                className="serif"
+                style={{ fontSize: 42, fontWeight: 400, margin: "12px 0" }}
+              >
+                Good things travel further.
+              </h2>
+              <p className="muted" style={{ fontSize: 13 }}>
+                Share the pieces you love. Build your own edit. Earn with every
+                connection.
+              </p>
+              <Link className="btn" href="/portal/reseller">
+                Discover reselling ↗
               </Link>
             </div>
-            <div className="grid-products">
-              {featured.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-        <section className="section">
-          <div
-            className="wrap"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))",
-              gap: 18,
-            }}
-          >
-            <div
-              className="banner"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to top, rgba(16,24,20,.72), rgba(16,24,20,.2)), url(https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1000)",
-              }}
-            >
-              <div>
-                <span className="eyebrow" style={{ color: "white" }}>
-                  The style journal
-                </span>
-                <h2
-                  className="serif"
-                  style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
-                >
-                  New season,
-                  <br />
-                  new stories.
-                </h2>
-                <Link className="btn" href="/category/womens">
-                  Discover more
-                </Link>
-              </div>
-            </div>
-            <div
-              className="banner"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to top, rgba(16,24,20,.76), rgba(16,24,20,.28)), url(https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1000)",
-              }}
-            >
-              <div>
-                <span className="eyebrow" style={{ color: "white" }}>
-                  Technology, thoughtfully
-                </span>
-                <h2
-                  className="serif"
-                  style={{ fontSize: 38, fontWeight: 400, margin: "9px 0" }}
-                >
-                  Everyday,
-                  <br />
-                  elevated.
-                </h2>
-                <Link className="btn" href="/category/electronics">
-                  Explore tech
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="section" style={{ paddingTop: 0 }}>
-          <div
-            className="wrap"
-            style={{
-              textAlign: "center",
-              padding: "45px 20px",
-              background: "#e6eae2",
-            }}
-          >
-            <span className="eyebrow">A marketplace with more possibility</span>
-            <h2
-              className="serif"
-              style={{ fontSize: 42, fontWeight: 400, margin: "12px 0" }}
-            >
-              Good things travel further.
-            </h2>
-            <p className="muted" style={{ fontSize: 13 }}>
-              Share the pieces you love. Build your own edit. Earn with every
-              connection.
-            </p>
-            <Link className="btn" href="/portal/reseller">
-              Discover reselling ↗
-            </Link>
-          </div>
+          </Reveal>
         </section>
       </main>
       <Footer />
@@ -603,13 +776,13 @@ export function CatalogPage({
           <div
             className="banner"
             style={{
-              backgroundImage: `linear-gradient(to top, rgba(16,24,20,.65), rgba(16,24,20,.15)), url(${cat.banner})`,
+              backgroundImage: `linear-gradient(to top, rgba(11,11,12,.72), rgba(11,11,12,.2)), url(${cat.banner})`,
               minHeight: 270,
               marginBottom: 24,
             }}
           >
             <div>
-              <span className="eyebrow" style={{ color: "white" }}>
+              <span className="eyebrow" style={{ color: "#DFC094" }}>
                 The Drapexis collection
               </span>
               <h2
@@ -664,11 +837,13 @@ export function CatalogPage({
           {list.length} pieces to discover
         </p>
         {list.length ? (
-          <div className="grid-products">
+          <StaggerGrid className="grid-products">
             {list.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <StaggerItem key={p.id}>
+                <ProductCard product={p} />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGrid>
         ) : (
           <div className="empty">
             No pieces found. Try adjusting your filters.
@@ -686,6 +861,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const [color, setColor] = useState(p.colors[0]);
   const [qty, setQty] = useState(1);
   const [zoom, setZoom] = useState(false);
+  const [viewMode, setViewMode] = useState<"photo" | "3d">("photo");
   const [notice, setNotice] = useState("");
 
   const hasMultipleSizes = !(p.sizes.length === 1 && p.sizes[0] === "One Size");
@@ -730,32 +906,69 @@ export function ProductPage({ slug }: { slug: string }) {
           }}
         >
           <div>
-            <button
-              onClick={() => setZoom(!zoom)}
-              aria-label="Toggle image zoom"
-              style={{
-                border: 0,
-                padding: 0,
-                background: "transparent",
-                width: "100%",
-                cursor: "zoom-in",
-              }}
+            <div
+              className="view-toggle"
+              role="tablist"
+              aria-label="Product media view"
             >
-              <img
-                src={p.image}
-                alt={p.name}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "photo"}
+                className={viewMode === "photo" ? "active" : ""}
+                onClick={() => setViewMode("photo")}
+              >
+                Editorial Photo
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === "3d"}
+                className={viewMode === "3d" ? "active" : ""}
+                onClick={() => setViewMode("3d")}
+              >
+                360° 3D Studio ✦
+              </button>
+            </div>
+
+            {viewMode === "3d" ? (
+              <div className="viewer-3d-box">
+                <Product3DViewer
+                  category={p.category}
+                  colorName={color}
+                  label={`${p.name} · ${color}`}
+                />
+              </div>
+            ) : (
+              <button
+                onClick={() => setZoom(!zoom)}
+                aria-label="Toggle image zoom"
                 style={{
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
                   width: "100%",
-                  maxHeight: 650,
-                  objectFit: "cover",
-                  transform: zoom ? "scale(1.12)" : "scale(1)",
-                  transition: "transform .3s",
+                  cursor: "zoom-in",
+                  overflow: "hidden",
                 }}
-              />
-            </button>
-            <p className="muted" style={{ fontSize: 10 }}>
-              Select image to {zoom ? "reset" : "zoom"} · 360° preview assets
-              pending
+              >
+                <img
+                  src={p.image}
+                  alt={p.name}
+                  style={{
+                    width: "100%",
+                    maxHeight: 620,
+                    objectFit: "cover",
+                    transform: zoom ? "scale(1.12)" : "scale(1)",
+                    transition: "transform .35s",
+                  }}
+                />
+              </button>
+            )}
+            <p className="muted" style={{ fontSize: 10, marginTop: 8 }}>
+              {viewMode === "3d"
+                ? "Drag to orbit 360° · Switch variant swatches to preview finishes live"
+                : `Select image to ${zoom ? "reset" : "zoom"} · Switch to 360° 3D Studio above`}
             </p>
           </div>
           <div style={{ paddingTop: 20 }}>
@@ -799,8 +1012,8 @@ export function ProductPage({ slug }: { slug: string }) {
                   aria-pressed={color === c}
                   style={{
                     padding: "9px 13px",
-                    border: `1px solid ${color === c ? "#24382f" : "#dfe1d9"}`,
-                    background: color === c ? "#e7ece5" : "white",
+                    border: `1px solid ${color === c ? "#1C1714" : "#E5DFD7"}`,
+                    background: color === c ? "#EFECE6" : "white",
                     fontSize: 11,
                     cursor: "pointer",
                   }}
@@ -820,9 +1033,9 @@ export function ProductPage({ slug }: { slug: string }) {
                       aria-pressed={size === s}
                       style={{
                         padding: "10px 14px",
-                        border: `1px solid ${size === s ? "#24382f" : "#dfe1d9"}`,
-                        background: size === s ? "#24382f" : "white",
-                        color: size === s ? "white" : "#171916",
+                        border: `1px solid ${size === s ? "#1C1714" : "#E5DFD7"}`,
+                        background: size === s ? "#1C1714" : "white",
+                        color: size === s ? "#FAF8F5" : "#1C1714",
                         fontSize: 11,
                         cursor: "pointer",
                       }}
@@ -863,7 +1076,7 @@ export function ProductPage({ slug }: { slug: string }) {
               </Link>
             </div>
             {notice && (
-              <p role="status" style={{ fontSize: 12, color: "#3d694d" }}>
+              <p role="status" style={{ fontSize: 12, color: "#6E583D" }}>
                 {notice}
               </p>
             )}
@@ -933,117 +1146,487 @@ export function ProductPage({ slug }: { slug: string }) {
   );
 }
 
+const ROLE_META: Record<
+  Role,
+  { label: string; tagline: string; perk: string }
+> = {
+  CUSTOMER: {
+    label: "Customer",
+    tagline: "Curated fashion, design, and everyday essentials.",
+    perk: "Save your wishlist, track orders live, and enjoy complimentary delivery over ₹2,499.",
+  },
+  SELLER: {
+    label: "Seller",
+    tagline: "Showcase your collection on a luxury stage.",
+    perk: "Publish products, manage live inventory, and track storefront performance in one studio.",
+  },
+  RESELLER: {
+    label: "Reseller",
+    tagline: "Curate your own edit and earn on every share.",
+    perk: "Set custom margins, generate tracked referral links, and monitor payouts in real time.",
+  },
+  ADMIN: {
+    label: "Admin",
+    tagline: "Full marketplace operations at a glance.",
+    perk: "Oversee orders, approve sellers, and manage catalog records from a unified console.",
+  },
+};
+
 export function AccountPage({ mode }: { mode: string }) {
+  const [view, setView] = useState<"login" | "register" | "forgot-password">(
+    mode === "register"
+      ? "register"
+      : mode === "forgot-password"
+        ? "forgot-password"
+        : "login",
+  );
   const [role, setRole] = useState<Role>("CUSTOMER");
+  const [showPass, setShowPass] = useState(false);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    setView(
+      mode === "register"
+        ? "register"
+        : mode === "forgot-password"
+          ? "forgot-password"
+          : "login",
+    );
+    setDone(false);
+  }, [mode]);
+
+  const roleInfo = ROLE_META[role];
 
   return (
     <>
       <Header />
-      <main className="wrap" style={{ maxWidth: 570, padding: "70px 0" }}>
-        <span className="eyebrow">Your Drapexis account</span>
-        <h1 className="serif" style={{ fontSize: 46, fontWeight: 400 }}>
-          {mode === "register"
-            ? "Create your account"
-            : mode === "forgot-password"
-              ? "Reset your password"
-              : "Welcome back."}
-        </h1>
-        <p className="muted" style={{ fontSize: 13 }}>
-          A considered experience, from discovery to delivery.
-        </p>
-        {done ? (
-          <div className="panel" role="status">
-            <h2 className="serif">You&apos;re all set.</h2>
-            <p className="muted">
-              Demo flow completed. Connect the backend to enable secure
-              accounts.
-            </p>
-            <Link className="btn" href={`/portal/${role.toLowerCase()}`}>
-              Continue to dashboard
-            </Link>
-          </div>
-        ) : (
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              localStorage.setItem("drapexis-role", role);
-              setDone(true);
-            }}
-          >
-            <div className="field-label">Continue as</div>
-            <select
-              className="field"
-              style={{ width: "100%" }}
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-            >
-              <option value="CUSTOMER">Customer</option>
-              <option value="SELLER">Seller</option>
-              <option value="RESELLER">Reseller</option>
-              <option value="ADMIN">Admin (demo)</option>
-            </select>
-            {mode === "register" && (
-              <>
-                <label className="field-label">Full name</label>
-                <input
-                  className="field"
-                  style={{ width: "100%" }}
-                  required
-                  placeholder="Your name"
-                />
-                <label className="field-label">Mobile number</label>
-                <input
-                  className="field"
-                  style={{ width: "100%" }}
-                  required
-                  pattern="[0-9]{10}"
-                  placeholder="10-digit mobile"
-                />
-              </>
-            )}
-            <label className="field-label">Email address</label>
-            <input
-              type="email"
-              className="field"
-              style={{ width: "100%" }}
-              required
-              placeholder="you@example.com"
+      <main className="auth-page">
+        <motion.div
+          className="auth-shell"
+          initial={{ opacity: 0, y: 28, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {/* Left Obsidian Animated Showcase */}
+          <div className="auth-visual">
+            <motion.div
+              className="auth-orb"
+              style={{ width: 380, height: 380, right: -120, top: -90 }}
+              animate={{ rotate: 360 }}
+              transition={{ duration: 36, repeat: Infinity, ease: "linear" }}
             />
-            {mode !== "forgot-password" && (
-              <>
-                <label className="field-label">Password</label>
-                <input
-                  type="password"
-                  minLength={8}
-                  className="field"
-                  style={{ width: "100%" }}
-                  required
-                  placeholder="At least 8 characters"
-                />
-              </>
-            )}
-            <button className="btn" style={{ width: "100%", marginTop: 22 }}>
-              {mode === "register"
-                ? "Create account"
-                : mode === "forgot-password"
-                  ? "Send reset link"
-                  : "Sign in"}
-            </button>
+            <motion.div
+              className="auth-orb"
+              style={{
+                width: 260,
+                height: 260,
+                right: -60,
+                top: -30,
+                borderStyle: "dashed",
+                borderColor: "rgba(200,169,126,.32)",
+              }}
+              animate={{ rotate: -360 }}
+              transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
+            />
+            <motion.div
+              style={{
+                position: "absolute",
+                width: 220,
+                height: 220,
+                left: -60,
+                bottom: -60,
+                borderRadius: "50%",
+                background:
+                  "radial-gradient(circle, rgba(200,169,126,.22) 0%, transparent 70%)",
+                pointerEvents: "none",
+              }}
+              animate={{ scale: [1, 1.18, 1], opacity: [0.55, 0.85, 0.55] }}
+              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            />
+
+            <div style={{ position: "relative", zIndex: 2 }}>
+              <span className="eyebrow" style={{ color: "#C8A97E" }}>
+                Drapexis Member Access
+              </span>
+              <div
+                className="brand"
+                style={{
+                  color: "#F5F3EF",
+                  fontSize: 34,
+                  marginTop: 14,
+                  display: "block",
+                }}
+              >
+                Drape<span>xis</span>
+              </div>
+            </div>
+
+            <div style={{ position: "relative", zIndex: 2, marginTop: 32 }}>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={role}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <span
+                    style={{
+                      display: "inline-block",
+                      fontSize: 10,
+                      letterSpacing: ".18em",
+                      textTransform: "uppercase",
+                      color: "#0B0B0C",
+                      background: "#C8A97E",
+                      padding: "5px 10px",
+                      fontWeight: 600,
+                      marginBottom: 16,
+                    }}
+                  >
+                    {roleInfo.label} Workspace
+                  </span>
+                  <h2
+                    className="serif"
+                    style={{
+                      fontSize: "clamp(26px, 3vw, 34px)",
+                      fontWeight: 400,
+                      lineHeight: 1.18,
+                      margin: "0 0 14px",
+                      color: "#F5F3EF",
+                    }}
+                  >
+                    {roleInfo.tagline}
+                  </h2>
+                  <p
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 1.75,
+                      color: "#B8B0A6",
+                      margin: 0,
+                      maxWidth: 340,
+                    }}
+                  >
+                    {roleInfo.perk}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
             <div
               style={{
-                display: "flex",
-                justifyContent: "space-between",
-                fontSize: 11,
-                marginTop: 18,
+                position: "relative",
+                zIndex: 2,
+                borderTop: "1px solid rgba(200,169,126,.2)",
+                paddingTop: 16,
+                marginTop: 28,
+                fontSize: 10,
+                letterSpacing: ".16em",
+                textTransform: "uppercase",
+                color: "#9B9287",
               }}
             >
-              <Link href="/account/register">Create account</Link>
-              <Link href="/account/forgot-password">Forgot password?</Link>
+              Crafted for the everyday extraordinary
             </div>
-          </form>
-        )}
+          </div>
+
+          {/* Right Animated Form Pane */}
+          <div className="auth-form-pane">
+            {view !== "forgot-password" && !done && (
+              <div className="auth-tabs" role="tablist">
+                {(["login", "register"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === tab}
+                    className={`auth-tab-btn ${view === tab ? "active" : ""}`}
+                    onClick={() => setView(tab)}
+                  >
+                    {view === tab && (
+                      <motion.span
+                        layoutId="auth-tab"
+                        className="auth-tab-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 32,
+                        }}
+                      />
+                    )}
+                    {tab === "login" ? "Sign in" : "Create account"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <AnimatePresence mode="wait">
+              {done ? (
+                <motion.div
+                  key="done"
+                  role="status"
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ textAlign: "center", padding: "24px 0" }}
+                >
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 18,
+                      delay: 0.1,
+                    }}
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: "50%",
+                      background: "#0B0B0C",
+                      color: "#C8A97E",
+                      border: "1px solid #C8A97E",
+                      display: "grid",
+                      placeItems: "center",
+                      fontSize: 26,
+                      margin: "0 auto 20px",
+                    }}
+                  >
+                    ✓
+                  </motion.div>
+                  <span className="eyebrow">Access granted</span>
+                  <h2
+                    className="serif"
+                    style={{ fontSize: 34, fontWeight: 400, margin: "10px 0" }}
+                  >
+                    You&apos;re all set.
+                  </h2>
+                  <p
+                    className="muted"
+                    style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 26 }}
+                  >
+                    {view === "forgot-password"
+                      ? "Reset instructions have been prepared for your email."
+                      : `Signed in as ${roleInfo.label} (demo mode). Ready to explore your workspace.`}
+                  </p>
+                  <Link
+                    className="btn btn-gold"
+                    style={{ width: "100%" }}
+                    href={`/portal/${role.toLowerCase()}`}
+                  >
+                    Continue to {roleInfo.label} portal ↗
+                  </Link>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key={view}
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -14 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    localStorage.setItem("drapexis-role", role);
+                    setDone(true);
+                  }}
+                >
+                  <span className="eyebrow">Your Drapexis account</span>
+                  <h1
+                    className="serif"
+                    style={{
+                      fontSize: 36,
+                      fontWeight: 400,
+                      margin: "8px 0 6px",
+                    }}
+                  >
+                    {view === "register"
+                      ? "Create your account."
+                      : view === "forgot-password"
+                        ? "Reset your password."
+                        : "Welcome back."}
+                  </h1>
+                  <p
+                    className="muted"
+                    style={{ fontSize: 12, margin: "0 0 20px" }}
+                  >
+                    A considered experience, from discovery to delivery.
+                  </p>
+
+                  {view !== "forgot-password" && (
+                    <div style={{ marginBottom: 16 }}>
+                      <div className="field-label" style={{ marginTop: 0 }}>
+                        Continue as
+                      </div>
+                      <div className="role-grid">
+                        {(
+                          ["CUSTOMER", "SELLER", "RESELLER", "ADMIN"] as Role[]
+                        ).map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            className={`role-btn ${role === r ? "active" : ""}`}
+                            onClick={() => setRole(r)}
+                          >
+                            {role === r && (
+                              <motion.span
+                                layoutId="role-pill"
+                                className="role-pill-bg"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 400,
+                                  damping: 30,
+                                }}
+                              />
+                            )}
+                            {ROLE_META[r].label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {view === "register" && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3 }}
+                    >
+                      <label className="field-label">Full name</label>
+                      <input
+                        className="auth-input"
+                        required
+                        placeholder="Your name"
+                      />
+                      <label className="field-label">Mobile number</label>
+                      <input
+                        className="auth-input"
+                        required
+                        pattern="[0-9]{10}"
+                        placeholder="10-digit mobile"
+                      />
+                    </motion.div>
+                  )}
+
+                  <label className="field-label">Email address</label>
+                  <input
+                    type="email"
+                    className="auth-input"
+                    required
+                    placeholder="you@example.com"
+                  />
+
+                  {view !== "forgot-password" && (
+                    <>
+                      <label className="field-label">Password</label>
+                      <div style={{ position: "relative" }}>
+                        <input
+                          type={showPass ? "text" : "password"}
+                          minLength={8}
+                          className="auth-input"
+                          style={{ paddingRight: 64 }}
+                          required
+                          placeholder="At least 8 characters"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPass((v) => !v)}
+                          style={{
+                            position: "absolute",
+                            right: 12,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            border: 0,
+                            background: "transparent",
+                            fontSize: 10,
+                            letterSpacing: ".12em",
+                            textTransform: "uppercase",
+                            color: "var(--muted)",
+                          }}
+                        >
+                          {showPass ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  <motion.button
+                    type="submit"
+                    className="btn"
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.985 }}
+                    style={{
+                      width: "100%",
+                      marginTop: 24,
+                      padding: "15px 20px",
+                    }}
+                  >
+                    {view === "register"
+                      ? "Create account ↗"
+                      : view === "forgot-password"
+                        ? "Send reset link ↗"
+                        : "Sign in ↗"}
+                  </motion.button>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 11,
+                      marginTop: 18,
+                      color: "var(--muted)",
+                    }}
+                  >
+                    {view === "forgot-password" ? (
+                      <button
+                        type="button"
+                        onClick={() => setView("login")}
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          padding: 0,
+                          textDecoration: "underline",
+                        }}
+                      >
+                        ← Back to sign in
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setView(view === "login" ? "register" : "login")
+                          }
+                          style={{
+                            border: 0,
+                            background: "transparent",
+                            padding: 0,
+                            textDecoration: "underline",
+                          }}
+                        >
+                          {view === "login"
+                            ? "New here? Create account"
+                            : "Already have an account? Sign in"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setView("forgot-password")}
+                          style={{
+                            border: 0,
+                            background: "transparent",
+                            padding: 0,
+                            textDecoration: "underline",
+                          }}
+                        >
+                          Forgot password?
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
       </main>
       <Footer />
     </>
@@ -1563,7 +2146,6 @@ export function PortalPage({
     { id: string; total: number; status: string; date?: string }[]
   >([]);
 
-  // Seller add-product controlled inputs
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState(categories[0].slug);
   const [newPrice, setNewPrice] = useState("");
@@ -1620,13 +2202,13 @@ export function PortalPage({
           <Link
             href="/"
             className="brand"
-            style={{ color: "white", fontSize: 24 }}
+            style={{ color: "#F5F3EF", fontSize: 24 }}
           >
-            drapexis.
+            Drape<span>xis</span>
           </Link>
           <h3
             className="eyebrow"
-            style={{ color: "#aebcaf", margin: "30px 8px 12px" }}
+            style={{ color: "#C8A97E", margin: "30px 8px 12px" }}
           >
             {title} workspace
           </h3>
@@ -1645,7 +2227,10 @@ export function PortalPage({
               }}
               style={{
                 background:
-                  active === m.toLowerCase() ? "#ffffff18" : "transparent",
+                  active === m.toLowerCase()
+                    ? "rgba(200,169,126,.16)"
+                    : "transparent",
+                color: active === m.toLowerCase() ? "#C8A97E" : undefined,
               }}
             >
               {m}
