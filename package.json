@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fal-ai/client": "^1.11.0",
+    "@gradio/client": "^2.9.0",
     "@react-three/drei": "^10.7.6",
     "@react-three/fiber": "^9.1.2",
     "framer-motion": "^12.43.0",

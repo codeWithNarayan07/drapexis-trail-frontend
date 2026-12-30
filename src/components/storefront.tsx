@@ -17,6 +17,7 @@ import {
   TiltBanner,
 } from "@/components/motion-primitives";
 import { AnimatePresence, motion } from "framer-motion";
+import { VirtualTryOnModal } from "@/components/virtual-tryon-modal";
 
 const HeroScene = dynamic(() => import("@/components/hero-scene"), {
   ssr: false,
@@ -1281,6 +1282,7 @@ export function ProductPage({ slug }: { slug: string }) {
   });
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
+  const [tryOnOpen, setTryOnOpen] = useState(false);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -1690,6 +1692,16 @@ export function ProductPage({ slug }: { slug: string }) {
               >
                 {added ? "Added to bag ✓" : "Add to bag"}
               </button>
+              {isFashion && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setTryOnOpen(true)}
+                  style={{ width: "100%", marginBottom: 22 }}
+                >
+                  ✦ Try On with AI
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-gold"
@@ -1838,6 +1850,14 @@ export function ProductPage({ slug }: { slug: string }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <VirtualTryOnModal
+        open={tryOnOpen}
+        onClose={() => setTryOnOpen(false)}
+        productName={product.name}
+        productImage={product.image}
+        category={product.category}
+      />
 
       {/* Size Chart Modal */}
       <AnimatePresence>

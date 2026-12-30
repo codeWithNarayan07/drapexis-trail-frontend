@@ -689,13 +689,13 @@ function AdminControlPanel({
   });
 
   const nav: { key: AdminSection; label: string }[] = [
-    { key: "dashboard", label: "6.1 Admin Dashboard" },
-    { key: "customers", label: `6.2 Customers (${customers.length})` },
-    { key: "sellers", label: `6.3 Sellers (${sellers.length})` },
-    { key: "resellers", label: `6.4 Resellers (${resellers.length})` },
-    { key: "products", label: `6.5 Products (${products.length})` },
-    { key: "orders", label: `6.6 Orders (${orders.length})` },
-    { key: "website", label: "6.7 Website & Offers" },
+    { key: "dashboard", label: "Admin Dashboard" },
+    { key: "customers", label: `Customers (${customers.length})` },
+    { key: "sellers", label: `Sellers (${sellers.length})` },
+    { key: "resellers", label: `Resellers (${resellers.length})` },
+    { key: "products", label: `Products (${products.length})` },
+    { key: "orders", label: `Orders (${orders.length})` },
+    { key: "website", label: "Website & Offers" },
   ];
 
   return (
